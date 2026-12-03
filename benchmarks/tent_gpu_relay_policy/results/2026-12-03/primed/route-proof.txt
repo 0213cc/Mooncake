@@ -1,0 +1,2 @@
+GPU read relay: RDMA -> cuda:1 -> NVLink -> cuda:0, bytes=9437307
+GPU read relay: RDMA -> cuda:1 -> NVLink -> cuda:0, bytes=9437307

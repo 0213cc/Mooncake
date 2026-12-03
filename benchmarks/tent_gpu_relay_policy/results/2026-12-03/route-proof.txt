@@ -1,0 +1,39 @@
+Dedicated 0.25 s burst run, 25% of large reads eligible for relay. Reader exited successfully.
+34 timed requests assigned to relay, 2 additional warm-ups, 36 proxy admissions.
+Messages from proxy_manager.cpp with logging envelope removed:
+GPU read relay: RDMA -> cuda:1 -> NVLink -> cuda:0, bytes=9437307
+GPU read relay: RDMA -> cuda:1 -> NVLink -> cuda:0, bytes=9437307
+GPU read relay: RDMA -> cuda:1 -> NVLink -> cuda:0, bytes=9437307
+GPU read relay: RDMA -> cuda:1 -> NVLink -> cuda:0, bytes=9437307
+GPU read relay: RDMA -> cuda:1 -> NVLink -> cuda:0, bytes=9437307
+GPU read relay: RDMA -> cuda:1 -> NVLink -> cuda:0, bytes=9437307
+GPU read relay: RDMA -> cuda:1 -> NVLink -> cuda:0, bytes=9437307
+GPU read relay: RDMA -> cuda:1 -> NVLink -> cuda:0, bytes=9437307
+GPU read relay: RDMA -> cuda:1 -> NVLink -> cuda:0, bytes=9437307
+GPU read relay: RDMA -> cuda:1 -> NVLink -> cuda:0, bytes=9437307
+GPU read relay: RDMA -> cuda:1 -> NVLink -> cuda:0, bytes=9437307
+GPU read relay: RDMA -> cuda:1 -> NVLink -> cuda:0, bytes=9437307
+GPU read relay: RDMA -> cuda:1 -> NVLink -> cuda:0, bytes=9437307
+GPU read relay: RDMA -> cuda:1 -> NVLink -> cuda:0, bytes=9437307
+GPU read relay: RDMA -> cuda:1 -> NVLink -> cuda:0, bytes=9437307
+GPU read relay: RDMA -> cuda:1 -> NVLink -> cuda:0, bytes=9437307
+GPU read relay: RDMA -> cuda:1 -> NVLink -> cuda:0, bytes=9437307
+GPU read relay: RDMA -> cuda:1 -> NVLink -> cuda:0, bytes=9437307
+GPU read relay: RDMA -> cuda:1 -> NVLink -> cuda:0, bytes=9437307
+GPU read relay: RDMA -> cuda:1 -> NVLink -> cuda:0, bytes=9437307
+GPU read relay: RDMA -> cuda:1 -> NVLink -> cuda:0, bytes=9437307
+GPU read relay: RDMA -> cuda:1 -> NVLink -> cuda:0, bytes=9437307
+GPU read relay: RDMA -> cuda:1 -> NVLink -> cuda:0, bytes=9437307
+GPU read relay: RDMA -> cuda:1 -> NVLink -> cuda:0, bytes=9437307
+GPU read relay: RDMA -> cuda:1 -> NVLink -> cuda:0, bytes=9437307
+GPU read relay: RDMA -> cuda:1 -> NVLink -> cuda:0, bytes=9437307
+GPU read relay: RDMA -> cuda:1 -> NVLink -> cuda:0, bytes=9437307
+GPU read relay: RDMA -> cuda:1 -> NVLink -> cuda:0, bytes=9437307
+GPU read relay: RDMA -> cuda:1 -> NVLink -> cuda:0, bytes=9437307
+GPU read relay: RDMA -> cuda:1 -> NVLink -> cuda:0, bytes=9437307
+GPU read relay: RDMA -> cuda:1 -> NVLink -> cuda:0, bytes=9437307
+GPU read relay: RDMA -> cuda:1 -> NVLink -> cuda:0, bytes=9437307
+GPU read relay: RDMA -> cuda:1 -> NVLink -> cuda:0, bytes=9437307
+GPU read relay: RDMA -> cuda:1 -> NVLink -> cuda:0, bytes=9437307
+GPU read relay: RDMA -> cuda:1 -> NVLink -> cuda:0, bytes=9437307
+GPU read relay: RDMA -> cuda:1 -> NVLink -> cuda:0, bytes=9437307

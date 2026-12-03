@@ -1,0 +1,15 @@
+{
+  "seed": 27184,
+  "fraction": 0,
+  "probes": [
+    2,
+    5,
+    10
+  ],
+  "min_gain": 0.03,
+  "slowdown_budget": 0.02,
+  "small_p99_budget": 0.1,
+  "busy_gate": 0.65,
+  "latency_gate": 1.2,
+  "paced_probe": null
+}
