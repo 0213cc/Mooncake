@@ -21,6 +21,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdint>
+#include <limits>
 #include <glog/logging.h>
 
 namespace mooncake {
@@ -216,6 +217,25 @@ void TransportSelector::loadPolicies() {
                 continue;
             }
             policy.intent_type = *intent;
+        }
+
+        if (policy_json.contains("gpu_read_relay")) {
+            const auto& relay = policy_json["gpu_read_relay"];
+            auto ordinal = [&](const char* key) -> int {
+                if (!relay.contains(key) || !relay[key].is_number_integer())
+                    return -1;
+                auto value = relay[key].get<uint64_t>();
+                return value <= std::numeric_limits<int>::max()
+                           ? static_cast<int>(value)
+                           : -1;
+            };
+            int destination = ordinal("destination");
+            int via = ordinal("via");
+            if (destination >= 0 && via >= 0 && destination != via)
+                policy.gpu_read_relay = GpuReadRelay{destination, via};
+            else
+                LOG(WARNING) << "Ignoring invalid gpu_read_relay for policy "
+                             << policy.name;
         }
 
         // Parse devices (optional)
@@ -607,6 +627,16 @@ SelectionResult TransportSelector::select(
         --transport_index;
     }
     if (result.transport == UNSPEC) return result;
+    if (matching_policy->gpu_read_relay && result.transport == RDMA &&
+        original_index == 0 && context.opcode == Request::READ &&
+        hint == UNSPEC && !context.same_machine && !context.local_segment &&
+        context.segment_type == SegmentType::Memory &&
+        context.local_memory_type == MTYPE_CUDA &&
+        context.remote_memory_type == MTYPE_CPU && context.buffer_transports &&
+        std::find(context.buffer_transports->begin(),
+                  context.buffer_transports->end(),
+                  RDMA) != context.buffer_transports->end())
+        result.gpu_read_relay = matching_policy->gpu_read_relay;
     VLOG(1) << "Selected transport " << transportTypeName(result.transport)
             << " for policy " << matching_policy->name << " at index "
             << original_index << " (hint=" << transportTypeName(hint)

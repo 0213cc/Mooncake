@@ -78,6 +78,49 @@ class FakeTransport : public Transport {
 // Test default policies match original behavior
 // ---------------------------------------------------------------------------
 
+TEST(TransportSelectorTest, GpuReadRelayOnlyForSelectedCrossNodeRdmaReads) {
+    auto conf = std::make_shared<Config>();
+    auto rdma = std::make_shared<FakeTransport>(RDMA);
+    rdma->setGpuToDram(true);
+    std::array<std::shared_ptr<Transport>, kSupportedTransportTypes>
+        transports{};
+    transports[RDMA] = rdma;
+    std::vector<TransportType> registered{RDMA};
+    SelectionContext ctx{};
+    ctx.segment_type = SegmentType::Memory;
+    ctx.local_memory_type = MTYPE_CUDA;
+    ctx.remote_memory_type = MTYPE_CPU;
+    ctx.buffer_transports = &registered;
+    const json rule = {{"name", "relay"},
+                       {"segment_type", "memory"},
+                       {"transports", {"rdma"}}};
+    auto select = [&](json policy, TransportType hint = UNSPEC) {
+        conf->set("policy", json::array({policy}));
+        return TransportSelector(conf).select(ctx, transports, 0, hint);
+    };
+    EXPECT_FALSE(select(rule).gpu_read_relay);
+    auto enabled = rule;
+    enabled["gpu_read_relay"] = {{"destination", 0}, {"via", 1}};
+    auto route = select(enabled);
+    ASSERT_TRUE(route.gpu_read_relay);
+    EXPECT_EQ(route.gpu_read_relay->destination, 0);
+    EXPECT_EQ(route.gpu_read_relay->via, 1);
+    EXPECT_FALSE(select(enabled, RDMA).gpu_read_relay);
+    ctx.opcode = Request::WRITE;
+    EXPECT_FALSE(select(enabled).gpu_read_relay);
+    ctx.opcode = Request::READ;
+    ctx.same_machine = true;
+    EXPECT_FALSE(select(enabled).gpu_read_relay);
+    ctx.same_machine = false;
+    enabled["gpu_read_relay"]["via"] = 0;
+    EXPECT_FALSE(select(enabled).gpu_read_relay);
+    enabled["gpu_read_relay"]["via"] = -1;
+    EXPECT_FALSE(select(enabled).gpu_read_relay);
+    enabled["gpu_read_relay"]["via"] = 1;
+    registered.clear();
+    EXPECT_FALSE(select(enabled).gpu_read_relay);
+}
+
 TEST(TransportSelectorTest, DefaultPoliciesFileSegment) {
     auto conf = std::make_shared<Config>();
     TransportSelector selector(conf);

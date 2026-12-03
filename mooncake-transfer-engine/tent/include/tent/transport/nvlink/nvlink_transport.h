@@ -17,7 +17,9 @@
 
 #include <functional>
 #include <iostream>
+#include <map>
 #include <mutex>
+#include <optional>
 #include <queue>
 #include <string>
 #include <unordered_map>
@@ -90,6 +92,9 @@ class NVLinkTransport : public Transport {
 
     virtual const char *getName() const { return "nvlink"; }
 
+    std::optional<bool> relayNeedsFlush(int destination, int via);
+    static Status flushRelayWrites(uint64_t stage_buffer);
+
    private:
     void startTransfer(std::vector<NVLinkTask *> &tasks, NVLinkSubBatch *batch);
 
@@ -128,6 +133,8 @@ class NVLinkTransport : public Transport {
     bool host_register_;
 
     mutable std::mutex register_mutex_;
+    std::mutex relay_mutex_;
+    std::map<std::pair<int, int>, std::optional<bool>> relay_flush_;
     // cudaMalloc base address -> serialized cudaIpcMemHandle_t for that
     // segment. Multiple BufferDescs can sub-allocate within one cudaMalloc
     // segment (torch caching allocator); every one of them must carry the

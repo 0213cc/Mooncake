@@ -17,6 +17,10 @@
 #include <bits/stdint-uintn.h>
 #include <glog/logging.h>
 #include <sys/mman.h>
+#if __has_include(<nvml.h>) && CUDA_VERSION >= 11030
+#include <dlfcn.h>
+#include <nvml.h>
+#endif
 
 #include <algorithm>
 #include <cassert>
@@ -653,6 +657,80 @@ Status NVLinkTransport::relocateSharedMemoryAddress(uint64_t& dest_addr,
     auto shm_addr = relocate_map_[target_id][buffer->addr].shm_addr;
     dest_addr = dest_addr - buffer->addr + ((uint64_t)shm_addr);
     return Status::OK();
+}
+
+static std::optional<bool> probeRelayPair(int destination, int via) {
+#if __has_include(<nvml.h>) && CUDA_VERSION >= 11030
+    int peer = 0, ordering = 0, options = 0;
+    char destination_bus[32], via_bus[32];
+    if (cuDeviceCanAccessPeer(&peer, destination, via) != CUDA_SUCCESS ||
+        !peer ||
+        cuDeviceGetPCIBusId(destination_bus, sizeof(destination_bus),
+                            destination) != CUDA_SUCCESS ||
+        cuDeviceGetPCIBusId(via_bus, sizeof(via_bus), via) != CUDA_SUCCESS ||
+        cuDeviceGetAttribute(
+            &ordering, CU_DEVICE_ATTRIBUTE_GPU_DIRECT_RDMA_WRITES_ORDERING,
+            via) != CUDA_SUCCESS)
+        return std::nullopt;
+    bool flush = ordering < CU_GPU_DIRECT_RDMA_WRITES_ORDERING_ALL_DEVICES;
+    if (flush &&
+        (cuDeviceGetAttribute(
+             &options, CU_DEVICE_ATTRIBUTE_GPU_DIRECT_RDMA_FLUSH_WRITES_OPTIONS,
+             via) != CUDA_SUCCESS ||
+         !(options & CU_FLUSH_GPU_DIRECT_RDMA_WRITES_OPTION_HOST)))
+        return std::nullopt;
+    void* library = dlopen("libnvidia-ml.so.1", RTLD_LAZY | RTLD_LOCAL);
+    if (!library) return std::nullopt;
+    auto init =
+        reinterpret_cast<decltype(&nvmlInit_v2)>(dlsym(library, "nvmlInit_v2"));
+    auto shutdown = reinterpret_cast<decltype(&nvmlShutdown)>(
+        dlsym(library, "nvmlShutdown"));
+    auto by_bus = reinterpret_cast<decltype(&nvmlDeviceGetHandleByPciBusId_v2)>(
+        dlsym(library, "nvmlDeviceGetHandleByPciBusId_v2"));
+    auto p2p = reinterpret_cast<decltype(&nvmlDeviceGetP2PStatus)>(
+        dlsym(library, "nvmlDeviceGetP2PStatus"));
+    std::optional<bool> result;
+    if (init && shutdown && by_bus && p2p && init() == NVML_SUCCESS) {
+        nvmlDevice_t dest_device, via_device;
+        nvmlGpuP2PStatus_t status;
+        if (by_bus(destination_bus, &dest_device) == NVML_SUCCESS &&
+            by_bus(via_bus, &via_device) == NVML_SUCCESS &&
+            p2p(dest_device, via_device, NVML_P2P_CAPS_INDEX_NVLINK, &status) ==
+                NVML_SUCCESS &&
+            status == NVML_P2P_STATUS_OK)
+            result = flush;
+        shutdown();
+    }
+    dlclose(library);
+    return result;
+#else
+    return std::nullopt;
+#endif
+}
+
+std::optional<bool> NVLinkTransport::relayNeedsFlush(int destination, int via) {
+    std::lock_guard<std::mutex> guard(relay_mutex_);
+    auto [entry, inserted] = relay_flush_.try_emplace({destination, via});
+    if (inserted) entry->second = probeRelayPair(destination, via);
+    return entry->second;
+}
+
+Status NVLinkTransport::flushRelayWrites(uint64_t stage_buffer) {
+#if CUDA_VERSION >= 11030
+    CUcontext owner = nullptr;
+    if (cuPointerGetAttribute(&owner, CU_POINTER_ATTRIBUTE_CONTEXT,
+                              stage_buffer) == CUDA_SUCCESS &&
+        cuCtxPushCurrent(owner) == CUDA_SUCCESS) {
+        auto flushed = cuFlushGPUDirectRDMAWrites(
+            CU_FLUSH_GPU_DIRECT_RDMA_WRITES_TARGET_CURRENT_CTX,
+            CU_FLUSH_GPU_DIRECT_RDMA_WRITES_TO_ALL_DEVICES);
+        CUcontext popped = nullptr;
+        if (cuCtxPopCurrent(&popped) == CUDA_SUCCESS && flushed == CUDA_SUCCESS)
+            return Status::OK();
+    }
+#endif
+    return Status::InternalError(
+        "Failed to make GPUDirect writes visible to the peer GPU");
 }
 
 Status NVLinkTransport::setPeerAccess() {

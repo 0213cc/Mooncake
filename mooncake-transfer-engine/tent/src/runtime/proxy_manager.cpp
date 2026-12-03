@@ -15,6 +15,10 @@
 #include "tent/runtime/proxy_manager.h"
 #include "tent/runtime/transfer_engine_impl.h"
 #include "remote_stage_operation.h"
+#ifdef USE_CUDA
+#include "tent/platform/cuda_utils.h"
+#include "tent/transport/nvlink/nvlink_transport.h"
+#endif
 #include <algorithm>
 #include <cstring>
 #include <sstream>
@@ -231,15 +235,22 @@ Status ProxyManager::deconstruct() {
 BatchID ProxyManager::submitCrossStage(const Request& request,
                                        uint64_t local_stage_buffer,
                                        uint64_t remote_stage_buffer,
-                                       uint64_t chunk_length) {
+                                       uint64_t chunk_length,
+                                       const TaskInfo* relay) {
     Request inter_stage;
     inter_stage.opcode = request.opcode;
     inter_stage.source = (void*)local_stage_buffer;
     inter_stage.length = chunk_length;
     inter_stage.target_id = request.target_id;
     inter_stage.target_offset = remote_stage_buffer;
+    if (relay) {
+        inter_stage.priority = request.priority;
+        inter_stage.deadline_ns = request.deadline_ns;
+        inter_stage.intent_type = IntentType::STAGING_INTERNAL;
+        inter_stage.transport_hint = RDMA;
+    }
     auto batch = impl_->allocateBatch(1);
-    auto status = impl_->submitStagingTransfer(batch, {inter_stage});
+    auto status = impl_->submitStagingTransfer(batch, {inter_stage}, relay);
     if (!status.ok()) {
         LOG(WARNING) << "failed to submit cross-stage transfer: "
                      << status.ToString();
@@ -251,15 +262,22 @@ BatchID ProxyManager::submitCrossStage(const Request& request,
 
 BatchID ProxyManager::submitLocalStage(const Request& request,
                                        uint64_t local_stage_buffer,
-                                       uint64_t chunk_length, uint64_t offset) {
+                                       uint64_t chunk_length, uint64_t offset,
+                                       const TaskInfo* relay) {
     Request local_stage;
     local_stage.opcode = request.opcode;
     local_stage.source = (uint8_t*)request.source + offset;
     local_stage.length = chunk_length;
     local_stage.target_id = LOCAL_SEGMENT_ID;
     local_stage.target_offset = local_stage_buffer;
+    if (relay) {
+        local_stage.priority = request.priority;
+        local_stage.deadline_ns = request.deadline_ns;
+        local_stage.intent_type = IntentType::STAGING_INTERNAL;
+        local_stage.transport_hint = NVLINK;
+    }
     auto batch = impl_->allocateBatch(1);
-    auto status = impl_->submitStagingTransfer(batch, {local_stage});
+    auto status = impl_->submitStagingTransfer(batch, {local_stage}, relay);
     if (!status.ok()) {
         LOG(WARNING) << "failed to submit local-stage transfer: "
                      << status.ToString();
@@ -336,15 +354,69 @@ Status ProxyManager::submit(TaskInfo* task, BatchID batch,
     staging_task.native = task;
     staging_task.batch = batch;
     staging_task.params = params;
-    task->staging_status.store(PENDING, std::memory_order_relaxed);
+    enqueue(std::move(staging_task));
+    return Status::OK();
+}
+
+bool ProxyManager::trySubmitGpuReadRelay(TaskInfo* task, BatchID batch,
+                                         int destination, int via) {
+#ifdef USE_CUDA
+    const auto& request = task->request;
+    if (request.opcode != Request::READ || !request.length ||
+        getCudaDeviceForPtr(request.source) != destination)
+        return false;
+    auto* nvlink =
+        dynamic_cast<NVLinkTransport*>(impl_->transport_list_[NVLINK].get());
+    if (!nvlink) return false;
+    auto flush = nvlink->relayNeedsFlush(destination, via);
+    if (!flush.has_value()) return false;
+    const std::string location = "cuda:" + std::to_string(via);
+    uint64_t first_slot = 0;
+    if (!pinStageBuffer(location, first_slot, false).ok()) return false;
+    auto desc = impl_->metadata_->segmentManager().getLocal();
+    auto buffer = desc ? desc->findBuffer(first_slot, chunk_size_) : nullptr;
+    const auto carries = [buffer](TransportType type) {
+        return buffer &&
+               std::find(buffer->transports.begin(), buffer->transports.end(),
+                         type) != buffer->transports.end();
+    };
+    if (!carries(RDMA) || !carries(NVLINK) ||
+        !desc->findBuffer(reinterpret_cast<uint64_t>(request.source),
+                          request.length)) {
+        unpinStageBuffer(first_slot);
+        return false;
+    }
+    StagingTask staged;
+    staged.native = task;
+    staged.batch = batch;
+    staged.params = {"", location, ""};
+    staged.relay_slots.push_back(first_slot);
+    uint64_t other_slot = 0;
+    if (request.length > chunk_size_ &&
+        pinStageBuffer(location, other_slot, false).ok())
+        staged.relay_slots.push_back(other_slot);
+    staged.flush_relay = *flush;
+    task->staging = true;
+    VLOG(1) << "GPU read relay: RDMA -> " << location
+            << " -> NVLink -> cuda:" << destination
+            << ", bytes=" << request.length;
+    enqueue(std::move(staged));
+    return true;
+#else
+    return false;
+#endif
+}
+
+void ProxyManager::enqueue(StagingTask staging_task) {
+    staging_task.native->staging_status.store(PENDING,
+                                              std::memory_order_relaxed);
     static std::atomic<size_t> next_queue_index(0);
     thread_local size_t id = next_queue_index.fetch_add(1) % kShards;
     {
         std::lock_guard<std::mutex> lk(shards_[id].mu);
-        shards_[id].queue.push(staging_task);
+        shards_[id].queue.push(std::move(staging_task));
     }
     shards_[id].cv.notify_one();
-    return Status::OK();
 }
 
 Status ProxyManager::getStatus(TaskInfo* task, TransferStatus& task_status) {
@@ -507,12 +579,20 @@ Status ProxyManager::transferEventLoop(
     auto server_addr = task.params[0];
     bool local_staging = !task.params[1].empty();
     bool remote_staging = !task.params[2].empty();
+    const auto* relay = task.relay_slots.empty() ? nullptr : task.native;
     const size_t kStageBuffers =
-        std::min(chunk_count_, static_cast<size_t>(16));
+        relay ? task.relay_slots.size()
+              : std::min(chunk_count_, static_cast<size_t>(16));
     uint64_t local_stage_buffer[kStageBuffers],
         remote_stage_buffer[kStageBuffers];
     if (local_staging) {
         for (size_t i = 0; i < kStageBuffers; ++i) {
+            if (relay) {
+                local_stage_buffer[i] = task.relay_slots[i];
+                cache->local_stage_buffers.emplace(std::to_string(i),
+                                                   task.relay_slots[i]);
+                continue;
+            }
             local_stage_buffer[i] =
                 cache->allocateLocal(task.params[1], static_cast<int>(i));
             if (local_stage_buffer[i] == 0)
@@ -704,8 +784,9 @@ Status ProxyManager::transferEventLoop(
                     }
                     remote_locked.insert(chunk.remote_buf);
                 }
-                chunk.batch = submitCrossStage(request, chunk.local_buf,
-                                               chunk.remote_buf, chunk.length);
+                chunk.batch =
+                    submitCrossStage(request, chunk.local_buf, chunk.remote_buf,
+                                     chunk.length, relay);
                 if (!chunk.batch) {
                     chunk.state = StageState::FAILED;
                     event_queue.push(id);
@@ -726,8 +807,18 @@ Status ProxyManager::transferEventLoop(
                     chunk.state = StageState::INFLIGHT_REMOTE;
                     event_queue.push(id);
                 } else if (request.opcode == Request::READ && local_staging) {
-                    chunk.batch = submitLocalStage(request, chunk.local_buf,
-                                                   chunk.length, chunk.offset);
+#ifdef USE_CUDA
+                    if (task.flush_relay &&
+                        !NVLinkTransport::flushRelayWrites(chunk.local_buf)
+                             .ok()) {
+                        chunk.state = StageState::FAILED;
+                        event_queue.push(id);
+                        break;
+                    }
+#endif
+                    chunk.batch =
+                        submitLocalStage(request, chunk.local_buf, chunk.length,
+                                         chunk.offset, relay);
                     if (!chunk.batch) {
                         chunk.state = StageState::FAILED;
                         event_queue.push(id);
@@ -963,8 +1054,8 @@ Status ProxyManager::freeStageBuffers(const std::string& location) {
     return Status::OK();
 }
 
-Status ProxyManager::pinStageBuffer(const std::string& location,
-                                    uint64_t& addr) {
+Status ProxyManager::pinStageBuffer(const std::string& location, uint64_t& addr,
+                                    bool reclaim) {
     {
         std::shared_lock<std::shared_mutex> guard(stage_buffers_mutex_);
         auto it = stage_buffers_.find(location);
@@ -988,7 +1079,7 @@ Status ProxyManager::pinStageBuffer(const std::string& location,
         }
     }
 
-    if (has_pending_cleanups_.load(std::memory_order_relaxed)) {
+    if (reclaim && has_pending_cleanups_.load(std::memory_order_relaxed)) {
         flushPendingCleanups();
         std::shared_lock<std::shared_mutex> guard(stage_buffers_mutex_);
         auto it = stage_buffers_.find(location);

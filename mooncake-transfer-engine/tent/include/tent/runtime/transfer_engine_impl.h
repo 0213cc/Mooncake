@@ -465,10 +465,12 @@ class TransferEngineImpl {
     Status submitTransfer(BatchID batch_id,
                           const std::vector<Request>& request_list,
                           const Notification* notifi, QueueOwnerKind owner_kind,
-                          bool require_post_submit_cancellation = false);
+                          bool require_post_submit_cancellation = false,
+                          const SelectionResult* fixed_route = nullptr);
 
     Status submitStagingTransfer(BatchID batch_id,
-                                 const std::vector<Request>& request_list);
+                                 const std::vector<Request>& request_list,
+                                 const TaskInfo* relay = nullptr);
 
     Status enqueuePreparedSubmit(Batch* batch, const PreparedSubmit& prepared,
                                  QueueOwnerKind owner_kind);
@@ -478,7 +480,8 @@ class TransferEngineImpl {
 
     Status prepareSubmit(Batch* batch, const std::vector<Request>& request_list,
                          PreparedSubmit& prepared,
-                         bool require_post_submit_cancellation = false);
+                         bool require_post_submit_cancellation = false,
+                         const SelectionResult* fixed_route = nullptr);
 
     Status commitPreparedSubmit(Batch* batch, const PreparedSubmit& prepared);
 
@@ -620,6 +623,7 @@ class TransferEngineImpl {
         std::vector<size_t> public_task_ids;
         size_t byte_charge{0};
         bool in_dispatch_window{false};
+        bool allow_gpu_read_relay{false};
     };
 
    private:

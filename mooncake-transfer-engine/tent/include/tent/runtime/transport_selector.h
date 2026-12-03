@@ -96,6 +96,12 @@ struct SelectionContext {
     // Only XpuTransport may carry the request: the device memory has neither
     // a dma-buf RDMA registration nor a host staging route.
     bool xpu_ipc_only{false};
+    Request::OpCode opcode{Request::READ};
+};
+
+struct GpuReadRelay {
+    int destination;
+    int via;
 };
 
 /**
@@ -154,6 +160,7 @@ struct SelectionPolicy {
     // does not repeat a name lookup per request. ~0ULL means "all devices":
     // no device filter, no topology yet, or a filter that resolved to nothing.
     uint64_t resolved_device_mask{~0ULL};
+    std::optional<GpuReadRelay> gpu_read_relay{};
 };
 
 /**
@@ -170,6 +177,7 @@ struct SelectionResult {
     std::optional<std::string> qp_pool;
     // Filled by the engine for device staging, never by select() itself.
     std::vector<std::string> staging_params;
+    std::optional<GpuReadRelay> gpu_read_relay{};
 };
 
 /**

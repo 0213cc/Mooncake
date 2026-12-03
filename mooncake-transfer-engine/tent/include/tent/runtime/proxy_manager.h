@@ -39,6 +39,8 @@ struct StagingTask {
     TaskInfo* native{nullptr};
     BatchID batch{0};
     std::vector<std::string> params;
+    std::vector<uint64_t> relay_slots;
+    bool flush_relay{false};
 };
 
 class ProxyManager {
@@ -61,14 +63,20 @@ class ProxyManager {
     Status submit(TaskInfo* task, BatchID batch,
                   const std::vector<std::string>& params);
 
+    bool trySubmitGpuReadRelay(TaskInfo* task, BatchID batch, int destination,
+                               int via);
+
     Status getStatus(TaskInfo* task, TransferStatus& task_status);
 
-    Status pinStageBuffer(const std::string& location, uint64_t& addr);
+    Status pinStageBuffer(const std::string& location, uint64_t& addr,
+                          bool reclaim = true);
 
     Status unpinStageBuffer(uint64_t addr);
 
    private:
     void runner(size_t id);
+
+    void enqueue(StagingTask task);
 
     Status transferEventLoop(
         StagingTask& task, StageBufferCache* cache,
@@ -85,11 +93,12 @@ class ProxyManager {
     BatchID submitCrossStage(const Request& request,
                              uint64_t local_stage_buffer,
                              uint64_t remote_stage_buffer,
-                             uint64_t chunk_length);
+                             uint64_t chunk_length,
+                             const TaskInfo* relay = nullptr);
 
     BatchID submitLocalStage(const Request& request,
                              uint64_t local_stage_buffer, uint64_t chunk_length,
-                             uint64_t offset);
+                             uint64_t offset, const TaskInfo* relay = nullptr);
 
     Status waitCrossStage(const Request& request, uint64_t local_stage_buffer,
                           uint64_t remote_stage_buffer, uint64_t chunk_length);

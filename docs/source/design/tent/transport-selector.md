@@ -56,6 +56,7 @@ Transport selection is driven by configuration with pattern-based rules.
 | `intent_type` | string or int | No | Match a standard transfer intent such as `"foreground_get"`, `"background_prefetch"`, `"migration"`, `"checkpoint"`, `"weight_loading"`, or `"staging_internal"` |
 | `devices` | array[string] | No | List of allowed device names (empty = all devices) |
 | `transports` | array[string] | No | Transport preference list (evaluated in order) |
+| `gpu_read_relay` | object | No | Route an eligible remote DRAM read through a local CUDA GPU. `destination` and `via` are distinct process-visible CUDA ordinals. |
 
 A non-empty `transports` list replaces the transports registered on the
 buffer, so it must name every transport the policy should use. In particular,
@@ -63,6 +64,35 @@ same-host Intel XPU peer-to-peer copies (Level Zero IPC between processes)
 are only used when the list contains `"xpu"`; put it ahead of `"rdma"`, as in
 the example above. A policy that omits it keeps such requests on the network
 path (RDMA dma-buf or host staging).
+
+### Remote DRAM reads through a local GPU
+
+The following initiator policy sends background prefetches of at least 4 MiB
+through GPU1 to GPU0. Other traffic follows the next matching rule.
+
+```json
+{
+  "policy": [
+    {"name": "prefetch-via-gpu1", "segment_type": "memory",
+     "intent_type": "background_prefetch", "min_size": 4194304,
+     "devices": ["mlx5_1"], "transports": ["rdma"],
+     "gpu_read_relay": {"destination": 0, "via": 1}},
+    {"name": "default-memory", "segment_type": "memory"}
+  ]
+}
+```
+
+Enable RDMA and NVLink on the initiator and substitute a local RDMA device
+for `mlx5_1`. The remote process publishes its ordinary RDMA-readable host
+buffer. On the first eligible read, TENT checks CUDA peer access, NVML NVLink
+connectivity and GPUDirect write visibility, then lazily registers a staging
+pool on the relay GPU (256 MiB with the default chunk settings). Each admitted
+read holds one or two 4 MiB slots. The RDMA leg uses the matched policy's NIC
+mask and QP pool. GPU0 receives each chunk after its RDMA completion. The user
+request completes after all local copies. An unavailable relay or busy pool
+uses the selected direct route. Explicit transport hints and requests requiring
+post-submit cancellation use their ordinary transport. A running relayed request
+follows staging cancellation semantics. `GLOG_v=1` logs the chosen GPU pair.
 
 ### Intent-Based Policy Binding
 

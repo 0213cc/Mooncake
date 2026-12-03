@@ -1728,6 +1728,7 @@ SelectionResult TransferEngineImpl::planTransport(const Request& request,
     // Selector mode: build ctx, then defer everything to
     // TransportSelector::select().
     SelectionContext ctx;
+    ctx.opcode = request.opcode;
     ctx.transfer_size = request.length;
     ctx.priority_level =
         request.priority;  // Use request priority for selection
@@ -1819,6 +1820,7 @@ struct TransferEngineImpl::PreparedSubmit {
     std::chrono::steady_clock::time_point submit_time{};
     LogicalTransferRuntimePolicy runtime_policy;
     bool require_post_submit_cancellation{false};
+    bool allow_gpu_read_relay{false};
     std::vector<Task> tasks;
     std::vector<Owner> owners;
 };
@@ -2249,7 +2251,8 @@ SelectionResult TransferEngineImpl::resolveTransport(const Request& req,
 
 Status TransferEngineImpl::prepareSubmit(
     Batch* batch, const std::vector<Request>& request_list,
-    PreparedSubmit& prepared, bool require_post_submit_cancellation) {
+    PreparedSubmit& prepared, bool require_post_submit_cancellation,
+    const SelectionResult* fixed_route) {
     if (!batch) return Status::InvalidArgument("Invalid batch" LOC_MARK);
     for (size_t i = 0; i < request_list.size(); ++i) {
         auto st = validateTransportHint(request_list[i], i);
@@ -2266,7 +2269,7 @@ Status TransferEngineImpl::prepareSubmit(
         runtime_config->max_failover_attempts;
     prepared.runtime_policy.enable_auto_failover_on_poll =
         runtime_config->enable_auto_failover_on_poll;
-    if (require_post_submit_cancellation) {
+    if (require_post_submit_cancellation || fixed_route) {
         prepared.runtime_policy.max_failover_attempts = 0;
         prepared.runtime_policy.enable_auto_failover_on_poll = false;
     }
@@ -2318,7 +2321,8 @@ Status TransferEngineImpl::prepareSubmit(
     for (const auto& request : merged.request_list) {
         PreparedSubmit::Owner owner;
         owner.request = request;
-        owner.route = resolveTransport(owner.request, 0);
+        owner.route =
+            fixed_route ? *fixed_route : resolveTransport(owner.request, 0);
         if (require_post_submit_cancellation) {
             const auto type = owner.route.transport;
             if (type == UNSPEC || type < 0 ||
@@ -2431,6 +2435,15 @@ Status TransferEngineImpl::commitPreparedSubmit(
         if (task.type == UNSPEC) {
             LOG(WARNING) << "Unable to find registered buffer for request: "
                          << printRequest(merged_request);
+            merged_task_id_map[merged_task_id] = task;
+            continue;
+        }
+
+        if (prepared.allow_gpu_read_relay && owner.route.gpu_read_relay &&
+            staging_proxy_->trySubmitGpuReadRelay(
+                &task, (BatchID)batch, owner.route.gpu_read_relay->destination,
+                owner.route.gpu_read_relay->via)) {
+            task.post_time = std::chrono::steady_clock::now();
             merged_task_id_map[merged_task_id] = task;
             continue;
         }
@@ -2647,6 +2660,7 @@ Status TransferEngineImpl::enqueuePreparedSubmit(Batch* batch,
         queued.batch = batch;
         queued.owner_task_id = prepared.owners[i].owner_task_id;
         queued.byte_charge = prepared.owners[i].request.length;
+        queued.allow_gpu_read_relay = prepared.allow_gpu_read_relay;
         queued.public_task_ids.push_back(prepared.owners[i].owner_task_id);
         queued.public_task_ids.insert(
             queued.public_task_ids.end(),
@@ -2781,6 +2795,14 @@ Status TransferEngineImpl::dispatchQueuedOwner(QueueOwnerId owner_id) {
     task.qp_pool = route.qp_pool.value_or("");
     if (task.type == UNSPEC) {
         return finishQueuedOwner(owner_id, FAILED);
+    }
+
+    if (queued.allow_gpu_read_relay && route.gpu_read_relay &&
+        staging_proxy_->trySubmitGpuReadRelay(&task, (BatchID)batch,
+                                              route.gpu_read_relay->destination,
+                                              route.gpu_read_relay->via)) {
+        task.post_time = std::chrono::steady_clock::now();
+        return markQueuedOwnerSubmitted(owner_id);
     }
 
     if (!route.staging_params.empty() || task.type == TCP ||
@@ -2932,7 +2954,7 @@ bool TransferEngineImpl::shouldQueueSubmit(const PreparedSubmit& prepared,
 Status TransferEngineImpl::submitTransfer(
     BatchID batch_id, const std::vector<Request>& request_list,
     const Notification* notifi, QueueOwnerKind owner_kind,
-    bool require_post_submit_cancellation) {
+    bool require_post_submit_cancellation, const SelectionResult* fixed_route) {
     Batch* batch = nullptr;
     CHECK_STATUS(retainBatch(batch_id, batch));
     BatchRef batch_ref(*this, batch);
@@ -2944,9 +2966,12 @@ Status TransferEngineImpl::submitTransfer(
         const size_t start_task_id = batch_ref.get()->task_list.size();
         PreparedSubmit prepared;
         CHECK_STATUS(prepareSubmit(batch_ref.get(), request_list, prepared,
-                                   require_post_submit_cancellation));
+                                   require_post_submit_cancellation,
+                                   fixed_route));
+        prepared.allow_gpu_read_relay = owner_kind == QueueOwnerKind::User &&
+                                        !require_post_submit_cancellation;
 
-        if (shouldQueueSubmit(prepared, owner_kind)) {
+        if (!fixed_route && shouldQueueSubmit(prepared, owner_kind)) {
             CHECK_STATUS(
                 enqueuePreparedSubmit(batch_ref.get(), prepared, owner_kind));
             auto dispatch_status = refillDispatchWindow();
@@ -2983,7 +3008,18 @@ Status TransferEngineImpl::submitTransferRequiringPostSubmitCancellation(
 }
 
 Status TransferEngineImpl::submitStagingTransfer(
-    BatchID batch_id, const std::vector<Request>& request_list) {
+    BatchID batch_id, const std::vector<Request>& request_list,
+    const TaskInfo* relay) {
+    if (relay) {
+        SelectionResult leg;
+        leg.transport = request_list.front().transport_hint;
+        if (leg.transport == RDMA) {
+            leg.device_mask = relay->device_mask;
+            leg.qp_pool = relay->qp_pool;
+        }
+        return submitTransfer(batch_id, request_list, nullptr,
+                              QueueOwnerKind::StagingInternal, false, &leg);
+    }
     return submitTransfer(batch_id, request_list, nullptr,
                           QueueOwnerKind::StagingInternal);
 }
