@@ -6,6 +6,7 @@
 python3 analyze.py results/2026-12-03
 python3 analyze.py results/2026-12-03/low-dose
 python3 analyze.py results/2026-12-03/primed
+python3 analyze_sweep.py results/2026-12-03/burst-sweep
 ```
 
 `sessions.jsonl` 按执行顺序保存实验臂。`frozen.json` 保存进入留出阶段前锁定的参数。`measurements.jsonl.gz` 每行对应一个实验臂，包括每条流的完成数、字节、4 µs 宽的延迟直方图、约 200 ms 间隔的 NIC 在途字节与累计流量，以及 GPU1 完成数和单调时间。公开数据将每臂第一个前台进度样本的时间和计数平移至零，保留全部差分。最后一个延迟桶还容纳 ≥4092 µs 的样本。`route-proof.txt` 保存单独短测的代理准入记录和计数。`post-traffic.json` 记录实验流量停止后的前台进度。`publisher-cleanup.txt` 是 Store 清理回执。分析程序从原始记录重算每臂统计、每对差异、保护触发与最后的分流比例，并与当时的控制器输出核对。
@@ -51,3 +52,21 @@ python3 analyze.py "$reader_run" --nics "$SMALL_NIC" "$LARGE_NIC"
 低分流补测重新执行发布、构建或复用 reader，并把新副本信息传到空实验目录。控制器使用 `--seed 27184 --guard 0.02 --low-dose`。它会重建限速和突发的直达基线，只在突发档依次探测 2%、5%、10%。越过前台预算即终止加量。有通过准入的档位就冻结并做三对突发验证，否则记录一臂恢复直达，然后清理新建对象。
 
 预热对照使用独立目录、同样的双 NIC 拓扑和 `--seed 27185 --guard 0.02 --prime-control`。在 `GLOG_v=0 GLOG_vmodule=proxy_manager=1` 下依次跑突发直达、预热中转后全部直达、恢复直达。三个阶段使用同一二进制。第二个阶段在计时前对两个大读缓冲区各执行一次中转，之后的请求全部使用原来的直达策略。校验 `control-primed-*.stderr` 中的 `GPU read relay:` 准入行数。可使用 `nvidia-smi -i 1 --query-compute-apps=pid,used_gpu_memory --format=csv,noheader,nounits` 采样基准 reader 在 GPU1 占用的显存。
+
+## 突发流量下的前台计算耗时
+
+沿用步骤 2、3 的新 DRAM 对象、四条读流和双 NIC 配置。短测分别核对四档中转准入。计时实验关闭逐请求日志，在每臂前后读取 GPU1 各条 NVLink 的累计发送字节。读取硬件计数器使用 `nvidia-smi nvlink -i 1 -gt d`。
+
+```bash
+for share in 25 50 75 100; do
+    GLOG_v=0 GLOG_vmodule=proxy_manager=1 "$reader_run/reader" \
+        "$reader_run/objects.json" burst "$share" 0.32 "$reader_run/proof-$share.stop" \
+        >"$reader_run/proof-$share.out" 2>"$reader_run/proof-$share.err"
+done
+GLOG_v=0 GLOG_vmodule= python3 -u burst_sweep.py "$reader_run" "$GPU1_PROGRESS_LOG"
+python3 analyze_sweep.py "$reader_run" --nics "$SMALL_NIC" "$LARGE_NIC"
+```
+
+此次扫描依次给 `0, 25, 50, 0, 75, 100, 0, 100, 75, 0, 50, 25, 0` 百分比的大读指定中转策略。每臂观测两个完整前台窗口，每个非零档位各经过升序和降序一次。扫描关闭按减速提前停止的保护，保留前台进度有效性和传输完整性检查。结束后按步骤 5 清理发布端对象。
+
+复算时按每臂 GPU1 首末日志的时间差除以完成的 replay 数，得到毫秒/replay。每个中转臂的直达参考取前后最近两个 0% 臂，按三个臂各自观测区间的中点时间线性插值。归档中的所有进度时间和完成数使用同一个起点，保留跨臂相对时间。两轮结果等权平均，另列完整臂和单个进度窗口的最大实测增量。
