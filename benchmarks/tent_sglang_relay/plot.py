@@ -1,37 +1,63 @@
 import argparse
+import json
 from pathlib import Path
 
 import matplotlib.pyplot as plt
 
-from analyze import load
+from analyze import read_shards
 
 
 def plot(directory, output):
-    figure, axes = plt.subplots(1, 2, figsize=(8.4, 3.3), layout="constrained")
-    for arm, label, color in (
-        ("direct", "Direct GDR", "#345e8e"),
-        ("relay", "GDR + GPU relay", "#bc523c"),
+    summary = json.loads((directory / "summary.json").read_text())
+    runs, primary = summary["runs"], summary["primary"]
+    figure, axes = plt.subplots(1, 3, figsize=(12.8, 3.6), layout="constrained")
+    labels = ["trace", "mid", "high", "pressure"]
+    for arm, name, color, marker in (
+        ("single", "Single GDR", "#30577d", "o"),
+        ("dual", "Two direct rails", "#587444", "s"),
+        ("relay", "Cross-instance relay", "#b44d32", "^"),
     ):
-        rows, _ = load(directory / arm)
-        repeat = [row for row in rows if row["phase"] == "repeat"]
-        for axis, metric in zip(axes, ("ttft_ms", "e2e_ms")):
-            ordered = sorted(row[metric] for row in repeat)
-            axis.step(
-                ordered,
-                [(index + 1) / len(ordered) for index in range(len(ordered))],
-                where="post",
-                label=label,
+        for axis, field in zip(axes, ("ttft_ms", "queue_ms")):
+            values = [
+                runs[primary[label][arm]][field]["p95"] / 1000 for label in labels
+            ]
+            axis.scatter(
+                range(len(labels)),
+                values,
+                label=name,
                 color=color,
-                linewidth=2,
+                marker=marker,
             )
-    for axis, title in zip(
-        axes, ("Time to first token (ms)", "End-to-end latency (ms)")
+        folder = directory / arm / "high"
+        start = json.loads((folder / "evidence.json").read_text())["window"]["start_ns"]
+        samples = list(read_shards(folder, "monitor"))
+        axes[2].plot(
+            [(sample["ns"] - start) / 1e9 for sample in samples],
+            [sample["servers"]["B"]["num_queue_reqs"] for sample in samples],
+            color=color,
+            label=name,
+            linewidth=1.4,
+        )
+    for axis, ylabel in zip(
+        axes, ("P95 time to first token (s)", "P95 scheduler queue time (s)")
     ):
-        axis.set(xlabel=title, ylim=(0, 1.01), xlim=(0, None))
+        axis.set(
+            xlabel="Offered req/s (arrival window)",
+            ylabel=ylabel,
+            xticks=range(len(labels)),
+            xticklabels=["0.84\n(600 s)", "12\n(300 s)", "24\n(300 s)", "32\n(60 s)"],
+            yscale="log",
+        )
         axis.spines[["right", "top"]].set_visible(False)
-        axis.grid(axis="y", color="0.90", linewidth=0.6)
-    axes[0].set_ylabel("Fraction of replay requests")
-    axes[1].legend(loc="lower right", frameon=False)
+        axis.grid(axis="y", color="0.90", linewidth=0.7)
+    axes[0].legend(frameon=False, fontsize=8)
+    axes[2].axvline(300, color="0.4", ls="--", lw=1)
+    axes[2].set(
+        xlabel="Seconds from first arrival",
+        ylabel="B waiting requests at 24 req/s",
+        ylim=(0, None),
+    )
+    axes[2].spines[["right", "top"]].set_visible(False)
     figure.savefig(output, dpi=170)
     plt.close(figure)
 

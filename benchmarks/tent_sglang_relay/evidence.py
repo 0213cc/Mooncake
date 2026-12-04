@@ -1,96 +1,110 @@
 import argparse
+import hashlib
 import json
 import re
 import time
-from collections import Counter
+from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 
 
-def ledger(directory):
-    records = []
-    ranks = {}
-    for log in sorted(directory.glob("reads-*.jsonl")):
-        with log.open() as stream:
-            ranks[log.stem] = json.loads(next(stream))
-            records.extend((log.stem, json.loads(line)) for line in stream)
-    if len(ranks) != 4:
-        raise ValueError(f"Expected four serving ranks, got {ranks}")
-    return ranks, records
-
-
-def inspect(holder, records):
-    keys = sorted({key for _, record in records for key in record["bytes"]})
+def inspect(holder, keys):
     pending = holder / "inspect.tmp"
     request = holder / "inspect.json"
-    pending.write_text(json.dumps(keys))
+    pending.write_text(json.dumps(sorted(keys)))
     pending.replace(request)
     deadline = time.monotonic() + 90
     while request.exists():
         if time.monotonic() > deadline:
-            raise TimeoutError("Timed out reading replica descriptors from the Store")
+            raise TimeoutError("Timed out reading replica descriptors")
         time.sleep(0.25)
     placements = json.loads((holder / "placements.json").read_text())
-    if set(placements) != set(keys):
-        raise ValueError("The Store replica manifest does not cover the read sessions")
+    if set(placements) != keys:
+        raise ValueError("Incomplete replica manifest")
     return placements
 
 
-def admissions(directory):
+def routes(log, begin, end, visible):
     pattern = re.compile(
-        r"I(\d{8} \d\d:\d\d:\d\d\.\d+) .*?GPU read relay: RDMA -> cuda:1 -> NVLink -> cuda:0, bytes=(\d+)"
+        r"I(\d{8} \d\d:\d\d:\d\d\.\d+) .*?GPU read relay: RDMA -> cuda:(\d+) -> NVLink -> cuda:(\d+), bytes=(\d+)"
     )
-    for worker in ("A", "B"):
-        with (directory / f"{worker}.log").open(errors="replace") as stream:
+    counts = defaultdict(Counter)
+    with log.open(errors="replace") as stream:
+        for line in stream:
+            match = pattern.search(line)
+            if match:
+                stamp = datetime.strptime(match[1], "%Y%m%d %H:%M:%S.%f").replace(
+                    tzinfo=timezone.utc
+                )
+                if begin <= stamp.timestamp() * 1e9 <= end:
+                    pair = f"{visible[int(match[2])]}->{visible[int(match[3])]}"
+                    counts[pair]["bytes"] += int(match[4])
+                    counts[pair]["requests"] += 1
+    return counts
+
+
+def collect(args):
+    window = json.loads((args.directory / f"{args.label}-window.json").read_text())
+    start, end = window["start_ns"], window["end_ns"]
+    side = window["instance"]
+    records = []
+    headers = {}
+    keys = set()
+    for rank in range(2):
+        with (args.directory / f"reads-{side}-{rank}.jsonl").open() as stream:
+            header = json.loads(next(stream))
+            if header["tp_rank"] != rank or header["gpu_id"] != rank:
+                raise ValueError(f"Unexpected rank placement {header}")
+            headers[rank] = header
             for line in stream:
-                matched = pattern.search(line)
-                if matched:
-                    timestamp = datetime.strptime(
-                        matched[1], "%Y%m%d %H:%M:%S.%f"
-                    ).replace(tzinfo=timezone.utc)
-                    yield worker, int(timestamp.timestamp() * 1e9), int(matched[2])
-
-
-def collect(directory, holder, remote_ip, experiment):
-    ranks, records = ledger(directory)
-    placements = inspect(holder, records)
-    routes = list(admissions(directory))
-    result = {"ranks": ranks, "phases": {}}
-    for phase in ("seed", "repeat"):
-        window = json.loads((directory / f"{experiment}-{phase}.json").read_text())
-        counts = Counter()
-        by_rank = {}
-        remote_bins = Counter()
-        for rank, record in records:
-            if window["start_ns"] <= record["ns"] <= window["end_ns"]:
-                totals = by_rank.setdefault(rank, Counter())
-                for key, size in record["bytes"].items():
-                    host = placements[key][0].rsplit(":", 1)[0]
-                    field = "remote_bytes" if host == remote_ip else "local_bytes"
-                    counts[field] += size
-                    totals[field] += size
-                    if field == "remote_bytes":
-                        second = (record["ns"] - window["start_ns"]) // 1_000_000_000
-                        remote_bins[second] += size
-        sizes = Counter()
-        for worker, timestamp, size in routes:
-            if window["start_ns"] <= timestamp <= window["end_ns"]:
-                counts["relay_bytes"] += size
-                counts["relay_admissions"] += 1
-                by_rank.setdefault("reads-" + worker + "-0", Counter())[
-                    "relay_bytes"
-                ] += size
-                sizes[size] += 1
-        if counts["relay_bytes"] > counts["remote_bytes"]:
-            raise ValueError(f"Unreconciled relay and rank read counters: {counts}")
-        result["phases"][phase] = dict(
-            window=window,
-            totals=counts,
-            ranks=by_rank,
-            relay_sizes=sizes,
-            remote_completed_bytes_by_second=remote_bins,
+                row = json.loads(line)
+                if start <= row["ns"] <= end:
+                    records.append((rank, row))
+                    keys.update(row["bytes"])
+    placements = inspect(args.holder, keys)
+    seeded_keys = set((args.holder.parent / "seed/keys.txt").read_text().splitlines())
+    totals = defaultdict(Counter)
+    seconds = Counter()
+    layer_ms = defaultdict(list)
+    for rank, record in records:
+        second = (record["ns"] - start) // 1_000_000_000
+        layer_ms[rank].extend(record["layer_ms"])
+        for key, count in record["bytes"].items():
+            host = placements[key][0].rsplit(":", 1)[0]
+            if host == args.remote_ip:
+                totals[rank]["remote_bytes"] += count
+                seconds[second] += count
+                if key not in seeded_keys:
+                    totals[rank]["remote_bytes_from_unseeded_keys"] += count
+            else:
+                totals[rank]["local_bytes"] += count
+    visible = headers[0]["visible"].split(",")
+    if visible != (list("01") if side == "A" else list("2301")):
+        raise ValueError(f"Unexpected visible GPUs {visible}")
+    bindings = {rank["binding"] for rank in headers.values()}
+    if len(bindings) != 1 or len({rank["visible"] for rank in headers.values()}) != 1:
+        raise ValueError("Serving ranks differ in binding or visibility")
+    digest = hashlib.sha256()
+    with Path(bindings.pop()).open("rb") as binding:
+        for chunk in iter(lambda: binding.read(1 << 20), b""):
+            digest.update(chunk)
+    for rank in headers.values():
+        del rank["binding"]
+    return dict(
+        window=window,
+        ranks=headers,
+        binding_sha256=digest.hexdigest(),
+        rank_bytes=totals,
+        layer_ms=layer_ms,
+        remote_bytes_per_second=seconds,
+        measured_proxy_admissions=routes(
+            args.directory / f"{side}.log", start, end, visible
         )
-    print(json.dumps(result, indent=2))
+        if args.route_log
+        else None,
+        unique_keys=len(keys),
+        unseeded_keys=len(keys - seeded_keys),
+    )
 
 
 if __name__ == "__main__":
@@ -98,6 +112,7 @@ if __name__ == "__main__":
     parser.add_argument("directory", type=Path)
     parser.add_argument("holder", type=Path)
     parser.add_argument("remote_ip")
-    parser.add_argument("experiment", choices=("formal", "smoke"))
+    parser.add_argument("label")
+    parser.add_argument("--route-log", action="store_true")
     args = parser.parse_args()
-    collect(args.directory, args.holder, args.remote_ip, args.experiment)
+    print(json.dumps(collect(args), separators=(",", ":")))

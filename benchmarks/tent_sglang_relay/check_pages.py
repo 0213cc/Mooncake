@@ -12,9 +12,9 @@ from mooncake import _store
 
 def remote_pages(args):
     placements = json.loads(args.placements.read_text())
-    window = json.loads((args.source / "formal-repeat.json").read_text())
+    window = json.loads((args.source / "route-window.json").read_text())
     keys = set()
-    with (args.source / f"reads-{args.instance}-0.jsonl").open() as stream:
+    with (args.source / "reads-B-0.jsonl").open() as stream:
         next(stream)
         for line in stream:
             record = json.loads(line)
@@ -44,7 +44,10 @@ def check(args, store):
     reference = [store.get(key) for key in keys]
     if any(len(page) != page_size for page in reference):
         raise ValueError("Incomplete whole-object reference read")
-    gpu = torch.full((len(keys), page_size), 0xA5, dtype=torch.uint8, device="cuda:0")
+    torch.cuda.set_device(args.rank)
+    gpu = torch.full(
+        (len(keys), page_size), 0xA5, dtype=torch.uint8, device=f"cuda:{args.rank}"
+    )
     torch.cuda.synchronize()
     if store.register_buffer(gpu.data_ptr(), gpu.numel()) != 0:
         raise RuntimeError("Could not register GPU destination")
@@ -71,7 +74,8 @@ def check(args, store):
         if store.unregister_buffer(gpu.data_ptr()) != 0:
             raise RuntimeError("Could not release the GPU destination")
     return {
-        "gpu_pair": os.environ["CUDA_VISIBLE_DEVICES"],
+        "visible": os.environ["CUDA_VISIBLE_DEVICES"],
+        "destination_gpu": os.environ["CUDA_VISIBLE_DEVICES"].split(",")[args.rank],
         "layer_bytes": layer_size,
         "checked_bytes": len(keys) * page_size,
         "page_sha256": {
@@ -86,7 +90,7 @@ if __name__ == "__main__":
     parser.add_argument("source", type=Path)
     parser.add_argument("placements", type=Path)
     parser.add_argument("storage_host")
-    parser.add_argument("instance", choices=("A", "B"))
+    parser.add_argument("rank", type=int, choices=(0, 1))
     parser.add_argument("--pages", type=int, default=8)
     args = parser.parse_args()
     set_level = ctypes.CDLL("libglog.so.2")._ZN6google12SetVLOGLevelEPKci

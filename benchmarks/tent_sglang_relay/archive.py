@@ -1,72 +1,62 @@
 import argparse
 import gzip
-import hashlib
 import json
-from collections import Counter
 from pathlib import Path
 
-
-def save(directory, name, data):
-    (directory / name).write_text(json.dumps(data, indent=2) + "\n")
+from analyze import distribution
 
 
-def archive(source, destination):
+def save(path, value):
+    path.write_text(json.dumps(value, indent=2) + "\n")
+
+
+def shards(source, destination, name):
+    with source.open("rb") as stream:
+        index = 0
+        while line := stream.readline():
+            target = destination / f"{name}-{index:03d}.jsonl.gz"
+            with target.open("xb") as raw, gzip.GzipFile(
+                fileobj=raw, mode="wb", mtime=0
+            ) as compressed:
+                compressed.write(line)
+                for _ in range(1999):
+                    line = stream.readline()
+                    if not line:
+                        break
+                    compressed.write(line)
+            index += 1
+
+
+def archive(root, directory, label, destination):
+    source = root / directory
     destination.mkdir(parents=True, exist_ok=False)
-    evidence = json.loads((source / "formal-evidence.json").read_text())
-    smoke = json.loads((source / "smoke-evidence.json").read_text())
-    bindings = {
-        rank.pop("binding")
-        for proof in (evidence, smoke)
-        for rank in proof["ranks"].values()
+    evidence = json.loads((source / f"{label}-evidence.json").read_text())
+    evidence["layer_ms_by_rank"] = {
+        rank: distribution(values) for rank, values in evidence.pop("layer_ms").items()
     }
-    if len(bindings) != 1:
-        raise ValueError("Serving workers used different bindings")
-    evidence["binding_sha256"] = hashlib.sha256(
-        Path(bindings.pop()).read_bytes()
-    ).hexdigest()
-    evidence["smoke"] = smoke["phases"]
+    save(destination / "evidence.json", evidence)
+    shards(source / f"{label}.jsonl", destination, "requests")
+    side = evidence["window"]["instance"]
     config = {}
-    for worker in ("A", "B"):
-        policy = json.loads((source / f"{worker}.json").read_text())
+    for rank in range(2):
+        policy = json.loads((source / f"{side}-{rank}.json").read_text())
         policy.pop("rpc_server_hostname")
-        config[worker] = policy
-    save(destination, "engine.json", config)
-    save(destination, "evidence.json", evidence)
-    audit = []
-    for line in (source / "gpu-audit.jsonl").read_text().splitlines():
-        sample = json.loads(line)
-        counts = Counter(process[0] for process in sample["processes"])
-        unknown = sum(not process[2] for process in sample["processes"])
-        audit.append(
-            dict(
-                ns=sample["ns"],
-                gpu_process_counts=sorted(counts.values()),
-                foreign=unknown,
-            )
-        )
-    start = evidence["phases"]["seed"]["window"]["start_ns"]
-    end = evidence["phases"]["repeat"]["window"]["end_ns"]
-    active = [sample for sample in audit if start <= sample["ns"] <= end]
-    checkpoints = [start] + [sample["ns"] for sample in active] + [end]
-    max_gap = (
-        max(right - left for left, right in zip(checkpoints, checkpoints[1:])) / 1e9
-    )
-    save(destination, "gpu-audit.json", dict(samples=active, max_gap_s=max_gap))
-    if (
-        not active
-        or max_gap > 15
-        or any(row["foreign"] or len(row["gpu_process_counts"]) != 4 for row in active)
-    ):
-        raise ValueError("GPU audit detected a coverage gap or an outside process")
-    data = (source / "formal.jsonl").read_bytes()
-    (destination / "requests.jsonl.gz").write_bytes(gzip.compress(data, mtime=0))
-    data = (source / "smoke.jsonl").read_bytes()
-    (destination / "smoke.jsonl.gz").write_bytes(gzip.compress(data, mtime=0))
+        config[rank] = policy
+    save(destination / "config.json", config)
+    if side == "B":
+        groups = [
+            int((root / pid).read_text())
+            for pid in ("seed/A.pid", f"{directory}/B.pid", "holder/segment.pid")
+        ]
+        save(destination / "groups.json", groups)
+        shards(source / f"{label}-monitor.jsonl", destination, "monitor")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("source", type=Path)
+    parser.add_argument("root", type=Path)
+    parser.add_argument("directory")
+    parser.add_argument("label")
     parser.add_argument("destination", type=Path)
     args = parser.parse_args()
-    archive(args.source, args.destination)
+    archive(args.root, args.directory, args.label, args.destination)

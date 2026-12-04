@@ -2,176 +2,232 @@ import argparse
 import gzip
 import json
 import math
-import random
-from collections import defaultdict
 from pathlib import Path
 from statistics import mean
+from itertools import groupby
 
 
-def quantile(values, fraction):
+def distribution(values):
     ordered = sorted(values)
-    index = fraction * (len(ordered) - 1)
-    lower = math.floor(index)
-    return ordered[lower] + (ordered[math.ceil(index)] - ordered[lower]) * (
-        index - lower
+    if not ordered:
+        return None
+
+    def quantile(fraction):
+        index = (len(ordered) - 1) * fraction
+        lower = math.floor(index)
+        return ordered[lower] + (ordered[math.ceil(index)] - ordered[lower]) * (
+            index - lower
+        )
+
+    return dict(
+        mean=mean(ordered),
+        p50=quantile(0.5),
+        p95=quantile(0.95),
+        p99=quantile(0.99),
+        max=ordered[-1],
     )
 
 
-def load(directory):
-    with gzip.open(directory / "requests.jsonl.gz", "rt") as stream:
-        rows = [json.loads(line) for line in stream]
-    evidence = json.loads((directory / "evidence.json").read_text())
-    return rows, evidence
+def read_shards(directory, prefix):
+    paths = sorted(directory.glob(f"{prefix}-*.jsonl.gz"))
+    if not paths:
+        raise ValueError(f"Missing {prefix} data in {directory}")
+    for file in paths:
+        with gzip.open(file, "rt") as stream:
+            yield from map(json.loads, stream)
 
 
-def statistics(rows, window):
+def summarize_requests(rows, window):
+    if len(rows) != window["requests"] or any(
+        row["instance"] != window["instance"] for row in rows
+    ):
+        raise ValueError("Request ledger and replay window differ")
+    successes = [row for row in rows if "error" not in row]
+    errors = len(rows) - len(successes)
+    if errors != window["errors"] or not successes:
+        raise ValueError("Inconsistent completion counts")
     duration = (window["end_ns"] - window["start_ns"]) / 1e9
-    result = {
-        "requests": len(rows),
-        "duration_s": duration,
-        "input_tokens": sum(row["prompt_tokens"] for row in rows),
-        "output_tokens": sum(row["output_tokens"] for row in rows),
-        "external_hit_requests": sum(
-            (row["cache"] or {}).get("host", 0) > 0 for row in rows
-        ),
-        "external_hit_tokens": sum((row["cache"] or {}).get("host", 0) for row in rows),
-        "device_hit_tokens": sum((row["cache"] or {}).get("device", 0) for row in rows),
-        "multi_token_first_chunks": sum(row["first_chunk_tokens"] != 1 for row in rows),
+    limit = window["start_ns"] + window["offered_s"] * 1e9
+    body_dispatches = [row for row in rows if "body_sent_ns" in row]
+    tokens = sum(row["prompt_tokens"] for row in successes)
+    fields = {
+        field: distribution(row[field] for row in successes if row[field] is not None)
+        for field in ("ttft_ms", "e2e_ms", "tpot_ms", "lag_ms")
     }
-    for metric in ("ttft_ms", "e2e_ms", "tpot_ms", "lag_ms"):
-        values = [row[metric] for row in rows if row[metric] is not None]
-        result[metric] = {
-            name: quantile(values, fraction)
-            for name, fraction in (("p50", 0.5), ("p95", 0.95), ("p99", 0.99))
-        }
-        result[metric]["mean"] = mean(values)
-    result["completed_rps"] = len(rows) / duration
-    result["output_tok_s"] = result["output_tokens"] / duration
-    return result
-
-
-def interval(pairs):
-    blocks = defaultdict(list)
-    for direct, relay in pairs:
-        blocks[int(direct["scheduled_s"] // 30)].append(
-            (direct["ttft_ms"], relay["ttft_ms"])
+    adjacent = []
+    by_input = sorted(
+        successes, key=lambda row: (row["input_sha"], row["scheduled_s"], row["index"])
+    )
+    for _, group in groupby(by_input, key=lambda row: row["input_sha"]):
+        hashes = [row["output_sha"] for row in group]
+        adjacent.extend(left == right for left, right in zip(hashes, hashes[1:]))
+    return dict(
+        **fields,
+        requests=len(rows),
+        errors=errors,
+        completed=len(successes),
+        client=window.get("client", "threads"),
+        offered_s=window["offered_s"],
+        offered_rps=len(rows) / window["offered_s"],
+        completed_rps=len(successes) / duration,
+        completed_ttft_within_2s=sum(row["ttft_ms"] <= 2000 for row in successes),
+        completed_in_window=sum(row["end_ns"] <= limit for row in successes),
+        dispatched_in_window=sum(
+            row["body_sent_ns"] <= limit for row in body_dispatches
         )
-    groups = list(blocks.values())
-    rng = random.Random(27183)
-    estimates = defaultdict(list)
-    for _ in range(2000):
-        sample = [
-            pair for group in rng.choices(groups, k=len(groups)) for pair in group
+        if body_dispatches
+        else None,
+        body_lag_ms=distribution(row["body_lag_ms"] for row in body_dispatches),
+        timeout_requests=sum(row.get("error") == "TimeoutError()" for row in rows),
+        timeouts_before_first_token=sum(
+            row.get("error") == "TimeoutError()" and not row.get("first_chunk_tokens")
+            for row in rows
+        ),
+        multi_token_first_chunks=sum(
+            row.get("first_chunk_tokens", 1) > 1 for row in successes
+        ),
+        drain_s=max(0, duration - window["offered_s"]),
+        out_tokens=sum(row["output_tokens"] for row in successes),
+        prompt_tokens=tokens,
+        within_path_output_comparisons=len(adjacent),
+        within_path_output_matches=sum(adjacent),
+        queue_ms=distribution(row["queue_s"] * 1000 for row in successes),
+        scheduled_ttft_ms=distribution(
+            row["ttft_ms"] + row["lag_ms"] for row in successes
+        ),
+        cache_tokens={
+            kind: sum((row["cache"] or {}).get(kind, 0) for row in successes)
+            for kind in ("device", "host", "storage")
+        },
+    )
+
+
+def summarize_monitor(records, allowed):
+    first, last = records[0], records[-1]
+    samples = [record["servers"] for record in records]
+    unknown = sorted(
+        {
+            pid
+            for record in records
+            for _, pid, group in record["apps"]
+            if group not in allowed and pid not in allowed
+        }
+    )
+    gpus = {gpu for record in records for gpu, _, _ in record["apps"]}
+    counters = {}
+    for nic in first["nic"]:
+        speeds = [
+            (after["nic"][nic]["PortRcvData"] - before["nic"][nic]["PortRcvData"])
+            * 1e9
+            / (after["ns"] - before["ns"])
+            / 2**30
+            for before, after in zip(records, records[1:])
         ]
-        baseline, treatment = map(sorted, zip(*sample))
-        for name, fraction in (("p50", 0.50), ("p95", 0.95), ("p99", 0.99)):
-            estimates[name].append(
-                quantile(treatment, fraction) - quantile(baseline, fraction)
-            )
-    return {
-        name: [quantile(values, 0.025), quantile(values, 0.975)]
-        for name, values in estimates.items()
+        if any(speed < 0 for speed in speeds):
+            raise ValueError(f"Non-monotonic ingress counter for {nic}")
+        counters[nic] = dict(
+            rx_bytes=last["nic"][nic]["PortRcvData"] - first["nic"][nic]["PortRcvData"],
+            rx_gib_s=distribution(speeds),
+        )
+    return dict(
+        samples=len(samples),
+        unknown_pids=unknown,
+        gpus_seen=len(gpus),
+        nic=counters,
+        donor_tx_bytes=[
+            end - start for start, end in zip(first["donor_tx"], last["donor_tx"])
+        ],
+        donor_completed_delta=last["servers"]["A"]["num_requests_total"]
+        - first["servers"]["A"]["num_requests_total"],
+        donor_running_max=max(point["A"]["num_running_reqs"] for point in samples),
+        donor_waiting_max=max(point["A"]["num_queue_reqs"] for point in samples),
+        receiver_waiting=distribution(
+            point["B"]["num_queue_reqs"] for point in samples
+        ),
+        receiver_running=distribution(
+            point["B"]["num_running_reqs"] for point in samples
+        ),
+    )
+
+
+def analyze_run(directory):
+    evidence = json.loads((directory / "evidence.json").read_text())
+    window = evidence["window"]
+    rows = list(read_shards(directory, "requests"))
+    result = summarize_requests(rows, window)
+    if (directory / "groups.json").exists():
+        records = list(read_shards(directory, "monitor"))
+        if (
+            records[0]["end_ns"] > window["start_ns"]
+            or records[-1]["end_ns"] < window["end_ns"]
+        ):
+            raise ValueError(f"Hardware samples do not bracket {directory}")
+        result["hardware"] = summarize_monitor(
+            records, json.loads((directory / "groups.json").read_text())
+        )
+    result["rank_bytes"] = evidence["rank_bytes"]
+    result["layer_ms"] = evidence["layer_ms_by_rank"]
+    return rows, result
+
+
+def schedule(rows):
+    mapping = {
+        (row["cycle"], row["index"], row["input_sha"], row["scheduled_s"]): row
+        for row in rows
     }
+    if len(mapping) != len(rows):
+        raise ValueError("Duplicate scheduled request")
+    return mapping
 
 
 def analyze(directory):
-    observations = {}
-    report = {}
-    bindings = set()
-    configs = {}
-    for arm in ("direct", "relay"):
-        rows, evidence = load(directory / arm)
-        bindings.add(evidence["binding_sha256"])
-        config = json.loads((directory / arm / "engine.json").read_text())
-        if arm == "relay":
-            for engine in config.values():
-                if engine["policy"][0].pop("gpu_read_relay") != {
-                    "destination": 0,
-                    "via": 1,
-                }:
-                    raise ValueError("Unexpected GPU relay rule")
-        configs[arm] = config
-        observations[arm] = {(row["phase"], row["index"]): row for row in rows}
-        if len(observations[arm]) != len(rows) or any("error" in row for row in rows):
-            raise ValueError(f"Duplicate or failed requests in {arm}")
-        report[arm] = {}
-        for phase, observation in evidence["phases"].items():
-            selection = [row for row in rows if row["phase"] == phase]
-            if observation["window"]["requests"] != len(selection):
-                raise ValueError(f"Request count mismatch in {arm}/{phase}")
-            report[arm][phase] = dict(
-                statistics(selection, observation["window"]), **observation["totals"]
+    results = {}
+    grouped = {}
+    seed_schedule = {}
+    for proof in sorted(directory.glob("*/*/evidence.json")):
+        arm, label = proof.parent.relative_to(directory).parts
+        rows, result = analyze_run(proof.parent)
+        results[f"{arm}/{label}"] = result
+        if arm == "seed":
+            seed_schedule = schedule(rows)
+        elif arm in ("single", "dual", "relay", "repeat-single"):
+            grouped.setdefault(label, {})[arm] = schedule(rows)
+    comparisons = {}
+    primary = {}
+    seeded_inputs = {(index, digest) for _, index, digest, _ in seed_schedule}
+    for label, arms in grouped.items():
+        selected = {arm: arm for arm in ("single", "dual", "relay") if arm in arms}
+        if label == "mid" and "repeat-single" in arms:
+            selected["single"] = "repeat-single"
+        primary[label] = {arm: f"{name}/{label}" for arm, name in selected.items()}
+        if "single" not in selected:
+            continue
+        baseline = arms[selected["single"]]
+        if {(index, digest) for _, index, digest, _ in baseline} - seeded_inputs:
+            raise ValueError(f"{label} contains inputs outside the warmed trace")
+        if label == "trace" and baseline.keys() != seed_schedule.keys():
+            raise ValueError("Ten-minute replay differs from A's original arrivals")
+        for arm, name in selected.items():
+            rows = arms[name]
+            if rows.keys() != baseline.keys():
+                raise ValueError(f"{arm} schedule differs in {label}")
+            common = [
+                key
+                for key in rows
+                if "error" not in rows[key] and "error" not in baseline[key]
+            ]
+            comparisons[f"{label}/{arm}"] = dict(
+                paired_requests=len(common),
+                final_output_hash_matches=sum(
+                    rows[key]["output_sha"] == baseline[key]["output_sha"]
+                    for key in common
+                ),
             )
-        seed = {row["index"]: row for row in rows if row["phase"] == "seed"}
-        repeat = [row for row in rows if row["phase"] == "repeat"]
-        if seed.keys() != {row["index"] for row in repeat} or any(
-            seed[row["index"]]["input_sha"] != row["input_sha"]
-            or seed[row["index"]]["instance"] == row["instance"]
-            for row in repeat
-        ):
-            raise ValueError(f"Repeated inputs or instance reversal differ in {arm}")
-        report[arm]["repeat"]["equal_seed_output_hash"] = sum(
-            seed[row["index"]]["output_sha"] == row["output_sha"] for row in repeat
-        )
-    if len(bindings) != 1 or configs["direct"] != configs["relay"]:
-        raise ValueError("Different Store binaries or engine settings")
-    if observations["direct"].keys() != observations["relay"].keys():
-        raise ValueError("Different trace selection")
-    report["comparison"] = {}
-    for phase in ("seed", "repeat"):
-        pairs = [
-            (row, observations["relay"][key])
-            for key, row in observations["direct"].items()
-            if key[0] == phase
-        ]
-        for direct, relay in pairs:
-            for field in (
-                "rid",
-                "input_sha",
-                "instance",
-                "scheduled_s",
-                "output_tokens",
-                "prompt_tokens",
-            ):
-                if direct[field] != relay[field]:
-                    raise ValueError(f"Unmatched request: {direct['index']} {field}")
-        report["comparison"][phase] = {
-            "ttft_quantile_delta_ci_ms": interval(pairs),
-            "equal_cache_breakdown": sum(
-                direct["cache"] == relay["cache"] for direct, relay in pairs
-            ),
-            "equal_external_hit_tokens": sum(
-                (direct["cache"] or {}).get("host", 0)
-                == (relay["cache"] or {}).get("host", 0)
-                for direct, relay in pairs
-            ),
-            "equal_output_hash": sum(
-                direct["output_sha"] == relay["output_sha"] for direct, relay in pairs
-            ),
-        }
-        matched = [
-            (direct["ttft_ms"], relay["ttft_ms"])
-            for direct, relay in pairs
-            if direct["cache"] == relay["cache"]
-            and direct["output_sha"] == relay["output_sha"]
-        ]
-        if matched:
-            baseline, treatment = zip(*matched)
-            report["comparison"][phase]["same_cache_and_output"] = {
-                "requests": len(matched),
-                "ttft_quantile_delta_ms": {
-                    name: quantile(treatment, fraction) - quantile(baseline, fraction)
-                    for name, fraction in (("p50", 0.5), ("p95", 0.95), ("p99", 0.99))
-                },
-            }
-    if report["direct"]["repeat"].get("relay_bytes", 0) or not report["relay"][
-        "repeat"
-    ].get("relay_bytes"):
-        raise ValueError("Missing A/B route separation")
-    return report
+    return dict(runs=results, primary=primary, comparisons=comparisons)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("directory", type=Path)
-    print(json.dumps(analyze(parser.parse_args().directory), indent=2))
+    args = parser.parse_args()
+    print(json.dumps(analyze(args.directory), indent=2))

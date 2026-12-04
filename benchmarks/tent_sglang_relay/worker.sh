@@ -3,26 +3,27 @@ set -euo pipefail
 
 arm=$1
 export RELAY_INSTANCE=$2
-export RELAY_RUN="$RELAY_ROOT/$arm"
+export RELAY_ARM=$arm RELAY_RUN="$RELAY_ROOT/${RUN_NAME:-$arm}"
 export RELAY_BINDING_DIR="$TENT_BUILD/mooncake-integration"
-export MC_USE_TENT=1 GLOG_logtostderr=1 GLOG_v=0 GLOG_vmodule=proxy_manager=1
+export MC_USE_TENT=1 GLOG_logtostderr=1 GLOG_v=0
 export MC_STORE_TENT_NATIVE_RANGE_READS=1
 export MOONCAKE_LOCAL_HOSTNAME="$INFERENCE_IP" MOONCAKE_MASTER="$INFERENCE_IP:$MASTER_PORT"
 export MOONCAKE_PROTOCOL=rdma MOONCAKE_TE_META_DATA_SERVER=P2PHANDSHAKE
 export MOONCAKE_GLOBAL_SEGMENT_SIZE=0 MOONCAKE_ENABLE_SSD_OFFLOAD=0 MOONCAKE_CHECK_SERVER=0
 export NCCL_SOCKET_IFNAME=eth0 GLOO_SOCKET_IFNAME=eth0
-export MC_TENT_CONF="$RELAY_RUN/$RELAY_INSTANCE.json"
 if [[ $RELAY_INSTANCE == A ]]; then
-    export CUDA_VISIBLE_DEVICES=0,1 MOONCAKE_DEVICE=mlx5_4,mlx5_5
+    export CUDA_VISIBLE_DEVICES=0,1 MOONCAKE_DEVICE=mlx5_4,mlx5_6
     port=$PORT_A
 else
-    export CUDA_VISIBLE_DEVICES=2,3 MOONCAKE_DEVICE=mlx5_6,mlx5_7
+    export CUDA_VISIBLE_DEVICES=2,3,0,1 MOONCAKE_DEVICE=mlx5_6,mlx5_4
     port=$PORT_B
 fi
-export NCCL_IB_HCA="$MOONCAKE_DEVICE"
-options=()
-if [[ $arm == relay ]]; then options+=(--relay); fi
-python3 "$RELAY_ROOT/engine_config.py" "$INFERENCE_IP" "$MOONCAKE_DEVICE" "${options[@]}" > "$MC_TENT_CONF"
+export NCCL_IB_HCA=mlx5_6,mlx5_4
+export RELAY_PERCENT=${RELAY_PERCENT:-25}
+for rank in 0 1; do
+    python3 "$RELAY_ROOT/engine_config.py" "$INFERENCE_IP" "$RELAY_INSTANCE" "$rank" "$arm" "$RELAY_PERCENT" > "$RELAY_RUN/$RELAY_INSTANCE-$rank.json"
+done
+export MC_TENT_CONF="$RELAY_RUN/$RELAY_INSTANCE-0.json"
 export PYTHONPATH="$RELAY_ROOT/overlay:$SGLANG_SOURCE:$SGLANG_SITE"
 export CUDA_HOME="$SGLANG_SITE/nvidia/cu13"
 export PATH="$SGLANG_ENV/bin:$CUDA_HOME/bin:$PATH"

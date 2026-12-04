@@ -1,0 +1,66 @@
+{
+  "window": {
+    "phase": "repeat",
+    "start_ns": 1796372824524431201,
+    "end_ns": 1796372832024561212,
+    "offered_s": 7.5,
+    "requests": 80,
+    "errors": 0,
+    "instance": "B",
+    "rate": 12.0
+  },
+  "ranks": {
+    "0": {
+      "visible": "2,3,0,1",
+      "gpu_id": 0,
+      "tp_rank": 0
+    },
+    "1": {
+      "visible": "2,3,0,1",
+      "gpu_id": 1,
+      "tp_rank": 1
+    }
+  },
+  "binding_sha256": "e7449c53078f17a12c899da8c241635d1e8df201d8bd0a9885d0cdebcf8ef244",
+  "rank_bytes": {
+    "0": {
+      "local_bytes": 191102976,
+      "remote_bytes": 10733617152,
+      "remote_bytes_from_unseeded_keys": 47775744
+    },
+    "1": {
+      "local_bytes": 191102976,
+      "remote_bytes": 10733617152,
+      "remote_bytes_from_unseeded_keys": 47775744
+    }
+  },
+  "remote_bytes_per_second": {
+    "0": 4363517952,
+    "1": 2770993152,
+    "2": 1210318848,
+    "3": 2325086208,
+    "4": 2165833728,
+    "5": 4809424896,
+    "6": 2770993152,
+    "7": 1051066368
+  },
+  "measured_proxy_admissions": null,
+  "unique_keys": 633,
+  "unseeded_keys": 3,
+  "layer_ms_by_rank": {
+    "0": {
+      "mean": 1.2052656355820106,
+      "p50": 1.1182535,
+      "p95": 1.9711615000000002,
+      "p99": 2.607125880000002,
+      "max": 4.424956
+    },
+    "1": {
+      "mean": 1.184581166005291,
+      "p50": 1.110366,
+      "p95": 1.84564105,
+      "p99": 2.605322820000001,
+      "max": 4.571179
+    }
+  }
+}

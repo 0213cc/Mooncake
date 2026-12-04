@@ -97,6 +97,7 @@ struct SelectionContext {
     // a dma-buf RDMA registration nor a host staging route.
     bool xpu_ipc_only{false};
     Request::OpCode opcode{Request::READ};
+    uint64_t remote_offset{0};
 };
 
 struct GpuReadRelay {
@@ -161,6 +162,7 @@ struct SelectionPolicy {
     // no device filter, no topology yet, or a filter that resolved to nothing.
     uint64_t resolved_device_mask{~0ULL};
     std::optional<GpuReadRelay> gpu_read_relay{};
+    std::optional<unsigned> remote_read_percent{};
 };
 
 /**

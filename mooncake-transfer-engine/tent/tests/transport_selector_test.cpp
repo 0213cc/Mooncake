@@ -121,6 +121,52 @@ TEST(TransportSelectorTest, GpuReadRelayOnlyForSelectedCrossNodeRdmaReads) {
     EXPECT_FALSE(select(enabled).gpu_read_relay);
 }
 
+TEST(TransportSelectorTest, RemoteReadShareIsStableAcrossRanksAndRetries) {
+    auto conf = std::make_shared<Config>();
+    auto rdma = std::make_shared<FakeTransport>(RDMA);
+    rdma->setGpuToDram(true);
+    std::array<std::shared_ptr<Transport>, kSupportedTransportTypes>
+        transports{};
+    transports[RDMA] = rdma;
+    const json fallback = {{"name", "primary"},
+                           {"segment_type", "memory"},
+                           {"transports", {"rdma"}}};
+    auto selected = fallback;
+    selected["name"] = "alternate";
+    selected["qp_pool"] = "alternate";
+    auto make_selector = [&](const json& percent) {
+        selected["remote_read_percent"] = percent;
+        conf->set("policy", json::array({selected, fallback}));
+        return TransportSelector(conf);
+    };
+    SelectionContext ctx{};
+    ctx.segment_type = SegmentType::Memory;
+    ctx.local_memory_type = MTYPE_CUDA;
+    ctx.remote_memory_type = MTYPE_CPU;
+    auto selector = make_selector(25);
+    size_t selected_count = 0;
+    for (uint64_t page = 0; page < 1000; ++page) {
+        ctx.remote_offset = page * 589824;
+        auto route = selector.select(ctx, transports);
+        ASSERT_EQ(route.transport, RDMA);
+        EXPECT_EQ(route.qp_pool, selector.select(ctx, transports).qp_pool);
+        selected_count += route.qp_pool.has_value();
+    }
+    EXPECT_GT(selected_count, 200u);
+    EXPECT_LT(selected_count, 300u);
+    EXPECT_FALSE(make_selector(0).select(ctx, transports).qp_pool);
+    EXPECT_FALSE(make_selector(-1).select(ctx, transports).qp_pool);
+    EXPECT_FALSE(make_selector(101).select(ctx, transports).qp_pool);
+    EXPECT_FALSE(make_selector(0.5).select(ctx, transports).qp_pool);
+    auto all = make_selector(100);
+    EXPECT_TRUE(all.select(ctx, transports).qp_pool);
+    ctx.opcode = Request::WRITE;
+    EXPECT_FALSE(all.select(ctx, transports).qp_pool);
+    ctx.opcode = Request::READ;
+    ctx.same_machine = true;
+    EXPECT_FALSE(all.select(ctx, transports).qp_pool);
+}
+
 TEST(TransportSelectorTest, DefaultPoliciesFileSegment) {
     auto conf = std::make_shared<Config>();
     TransportSelector selector(conf);

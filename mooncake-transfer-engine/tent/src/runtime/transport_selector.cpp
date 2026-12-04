@@ -219,6 +219,16 @@ void TransportSelector::loadPolicies() {
             policy.intent_type = *intent;
         }
 
+        if (policy_json.contains("remote_read_percent")) {
+            const auto& share = policy_json["remote_read_percent"];
+            if (!share.is_number_integer() || share.get<uint64_t>() > 100) {
+                LOG(WARNING) << "Skip policy " << policy.name
+                             << ": invalid remote_read_percent";
+                continue;
+            }
+            policy.remote_read_percent = share.get<unsigned>();
+        }
+
         if (policy_json.contains("gpu_read_relay")) {
             const auto& relay = policy_json["gpu_read_relay"];
             auto ordinal = [&](const char* key) -> int {
@@ -425,6 +435,17 @@ bool TransportSelector::matchesPolicy(const SelectionPolicy& policy,
     // Check segment type
     if (policy.segment_type != context.segment_type) {
         return false;
+    }
+
+    if (policy.remote_read_percent.has_value()) {
+        if (context.same_machine || context.opcode != Request::READ ||
+            context.segment_type != SegmentType::Memory)
+            return false;
+        uint64_t bucket = context.remote_offset + 0x9e3779b97f4a7c15ULL;
+        bucket = (bucket ^ (bucket >> 30)) * 0xbf58476d1ce4e5b9ULL;
+        bucket = (bucket ^ (bucket >> 27)) * 0x94d049bb133111ebULL;
+        if (((bucket ^ (bucket >> 31)) % 100) >= *policy.remote_read_percent)
+            return false;
     }
 
     // Check same_machine constraint

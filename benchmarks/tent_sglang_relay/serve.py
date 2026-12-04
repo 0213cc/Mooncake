@@ -14,12 +14,16 @@ def run_rank(server_args, port_args, gpu_id, tp_rank, *args, **kwargs):
     glog = ctypes.CDLL("libglog.so.2")
     set_level = glog._ZN6google12SetVLOGLevelEPKci
     set_level.argtypes = [ctypes.c_char_p, ctypes.c_int]
-    set_level(b"proxy_manager", 1)
+    set_level(b"proxy_manager", int(os.environ.get("RELAY_ROUTE_LOG", "0")))
     binding = Path(_store.__file__).resolve()
     if binding.parent != Path(os.environ["RELAY_BINDING_DIR"]).resolve():
         raise RuntimeError(f"Unexpected Mooncake binding {binding}")
     directory = Path(os.environ["RELAY_RUN"])
     name = os.environ["RELAY_INSTANCE"]
+    expected_visible = "0,1" if name == "A" else "2,3,0,1"
+    if os.environ["CUDA_VISIBLE_DEVICES"] != expected_visible or gpu_id != tp_rank:
+        raise RuntimeError(f"Unexpected {name} TP/CUDA mapping for rank {tp_rank}")
+    os.environ["MC_TENT_CONF"] = str(directory / f"{name}-{tp_rank}.json")
     log = (directory / f"reads-{name}-{tp_rank}.jsonl").open("x", buffering=1)
     print(
         json.dumps(
@@ -33,12 +37,15 @@ def run_rank(server_args, port_args, gpu_id, tp_rank, *args, **kwargs):
         file=log,
     )
     counts = Counter()
+    layer_ms = []
     native = _store.MooncakeDistributedStore
     read = native.batch_get_into_multi_buffer_ranges
     end = native.batch_get_session_end
 
     def read_ranges(store, keys, *ranges, **options):
+        start = time.monotonic_ns()
         results = read(store, keys, *ranges, **options)
+        layer_ms.append((time.monotonic_ns() - start) / 1e6)
         for key, size in zip(keys, results, strict=True):
             if size > 0:
                 counts[key] += size
@@ -50,11 +57,13 @@ def run_rank(server_args, port_args, gpu_id, tp_rank, *args, **kwargs):
             json.dumps(
                 {
                     "ns": time.time_ns(),
+                    "layer_ms": layer_ms.copy(),
                     "bytes": {key: counts.pop(key, 0) for key in dict.fromkeys(keys)},
                 }
             ),
             file=log,
         )
+        layer_ms.clear()
         return result
 
     native.batch_get_into_multi_buffer_ranges = read_ranges
