@@ -11,7 +11,17 @@ def plot(directory, output):
     summary = json.loads((directory / "summary.json").read_text())
     runs, primary = summary["runs"], summary["primary"]
     figure, axes = plt.subplots(1, 3, figsize=(12.8, 3.6), layout="constrained")
-    labels = ["trace", "mid", "high", "pressure"]
+    ticks = {
+        "trace": "0.84\n(600 s)",
+        "mid": "12\n(300 s)",
+        "high": "24\n(300 s)",
+        "pressure": "32\n(60 s)",
+    }
+    labels = [
+        label
+        for label in ticks
+        if {"single", "dual", "relay"} <= primary.get(label, {}).keys()
+    ]
     for arm, name, color, marker in (
         ("single", "Single GDR", "#30577d", "o"),
         ("dual", "Two direct rails", "#587444", "s"),
@@ -45,7 +55,7 @@ def plot(directory, output):
             xlabel="Offered req/s (arrival window)",
             ylabel=ylabel,
             xticks=range(len(labels)),
-            xticklabels=["0.84\n(600 s)", "12\n(300 s)", "24\n(300 s)", "32\n(60 s)"],
+            xticklabels=[ticks[label] for label in labels],
             yscale="log",
         )
         axis.spines[["right", "top"]].set_visible(False)

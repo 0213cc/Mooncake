@@ -4,6 +4,8 @@ import json
 import math
 from pathlib import Path
 from statistics import mean
+
+from replay import outcome
 from itertools import groupby
 
 
@@ -55,10 +57,14 @@ def summarize_requests(rows, window):
         for field in ("ttft_ms", "e2e_ms", "tpot_ms", "lag_ms")
     }
     adjacent = []
+
+    def same_request(row):
+        return row["index"], row["input_sha"], row["output_tokens"]
+
     by_input = sorted(
-        successes, key=lambda row: (row["input_sha"], row["scheduled_s"], row["index"])
+        successes, key=lambda row: (same_request(row), row["scheduled_s"])
     )
-    for _, group in groupby(by_input, key=lambda row: row["input_sha"]):
+    for _, group in groupby(by_input, key=same_request):
         hashes = [row["output_sha"] for row in group]
         adjacent.extend(left == right for left, right in zip(hashes, hashes[1:]))
     return dict(
@@ -78,7 +84,9 @@ def summarize_requests(rows, window):
         if body_dispatches
         else None,
         body_lag_ms=distribution(row["body_lag_ms"] for row in body_dispatches),
-        timeout_requests=sum(row.get("error") == "TimeoutError()" for row in rows),
+        timeout_requests=sum(outcome(row) == "timeout" for row in rows),
+        empty_stream_requests=sum(outcome(row) == "empty_stream" for row in rows),
+        partial_stream_requests=sum(outcome(row) == "partial_stream" for row in rows),
         timeouts_before_first_token=sum(
             row.get("error") == "TimeoutError()" and not row.get("first_chunk_tokens")
             for row in rows
@@ -115,13 +123,18 @@ def summarize_monitor(records, allowed):
     )
     gpus = {gpu for record in records for gpu, _, _ in record["apps"]}
     counters = {}
+    active_nics = [0] * (len(records) - 1)
     for nic in first["nic"]:
-        speeds = [
-            (after["nic"][nic]["PortRcvData"] - before["nic"][nic]["PortRcvData"])
-            * 1e9
-            / (after["ns"] - before["ns"])
-            / 2**30
+        deltas = [
+            after["nic"][nic]["PortRcvData"] - before["nic"][nic]["PortRcvData"]
             for before, after in zip(records, records[1:])
+        ]
+        active_nics = [
+            active + int(delta >= 1 << 20) for active, delta in zip(active_nics, deltas)
+        ]
+        speeds = [
+            delta * 1e9 / (after["ns"] - before["ns"]) / 2**30
+            for delta, before, after in zip(deltas, records, records[1:])
         ]
         if any(speed < 0 for speed in speeds):
             raise ValueError(f"Non-monotonic ingress counter for {nic}")
@@ -131,6 +144,8 @@ def summarize_monitor(records, allowed):
         )
     return dict(
         samples=len(samples),
+        any_rail_active_intervals=sum(count > 0 for count in active_nics),
+        both_rails_active_intervals=sum(count == 2 for count in active_nics),
         unknown_pids=unknown,
         gpus_seen=len(gpus),
         nic=counters,

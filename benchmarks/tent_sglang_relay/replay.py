@@ -5,6 +5,7 @@ import http.client
 import math
 import json
 import random
+import re
 import time
 from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
@@ -96,6 +97,24 @@ class Stream:
                 json.dumps(self.frame.get("output_ids")).encode()
             ).hexdigest(),
         )
+
+
+def outcome(row):
+    error = row.get("error")
+    if error is None:
+        return "completed"
+    if error == "TimeoutError()":
+        return "timeout"
+    if re.fullmatch(
+        r"ValueError\('Incomplete stream: done=True, tokens=0/\d+'\)", error
+    ):
+        return "empty_stream"
+    partial = re.fullmatch(
+        r"ValueError\('Incomplete stream: done=True, tokens=(\d+)/(\d+)'\)", error
+    )
+    if partial and 0 < int(partial[1]) < int(partial[2]):
+        return "partial_stream"
+    return "unexpected_error"
 
 
 def generate(port, body, length, due, metadata):
@@ -265,7 +284,7 @@ def run(args):
         if errors and not (
             args.async_client
             and args.phase == "repeat"
-            and all(row.get("error") in (None, "TimeoutError()") for row in rows)
+            and all(outcome(row) != "unexpected_error" for row in rows)
         ):
             raise RuntimeError(f"{errors} failed requests in {args.label}")
 

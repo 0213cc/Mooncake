@@ -6,11 +6,18 @@ import unittest
 from importlib.util import find_spec
 
 from analyze import schedule, summarize_requests
+from audit_routes import admissions_by_layer
 from engine_config import configuration
-from replay import arrivals, run_async
+from replay import arrivals, outcome, run_async
 
 
 class CrossInstanceTest(unittest.TestCase):
+    def test_diagnostic_layer_boundaries(self):
+        events = [(1, "local"), (2, "remote"), (3, None), (4, "remote"), (5, None)]
+        self.assertEqual(admissions_by_layer(events, 2), (1, 1))
+        with self.assertRaises(ValueError):
+            admissions_by_layer(events + [(6, "local")], 2)
+
     def test_physical_routes(self):
         visible = [2, 3, 0, 1]
         for rank in (0, 1):
@@ -86,6 +93,20 @@ class CrossInstanceTest(unittest.TestCase):
         self.assertEqual(result["timeouts_before_first_token"], 1)
         self.assertEqual(result["dispatched_in_window"], 1)
         self.assertEqual(result["completed_rps"], 0.2)
+
+    def test_terminal_empty_stream_is_distinct_from_truncated_generation(self):
+        self.assertEqual(
+            outcome(
+                {"error": "ValueError('Incomplete stream: done=True, tokens=0/14')"}
+            ),
+            "empty_stream",
+        )
+        self.assertEqual(
+            outcome(
+                {"error": "ValueError('Incomplete stream: done=True, tokens=2/14')"}
+            ),
+            "partial_stream",
+        )
 
     @unittest.skipUnless(find_spec("aiohttp"), "open-loop HTTP client needs aiohttp")
     def test_async_client_records_body_dispatch_and_complete_stream(self):

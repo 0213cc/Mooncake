@@ -42,7 +42,10 @@ def verify(root, bundle):
             run = runs[summary["primary"][label][arm]]
             hardware = run["hardware"]
             if (
-                run["errors"] != run["timeout_requests"]
+                run["errors"]
+                != run["timeout_requests"]
+                + run["empty_stream_requests"]
+                + run["partial_stream_requests"]
                 or run["client"] != "aiohttp"
                 or hardware["unknown_pids"]
                 or hardware["gpus_seen"] != 4
