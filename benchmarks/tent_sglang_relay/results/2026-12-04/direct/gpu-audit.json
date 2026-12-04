@@ -1,0 +1,2355 @@
+{
+  "samples": [
+    {
+      "ns": 1796369368705644443,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369373824670703,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369378938167774,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369384050515432,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369389174124678,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369394293925747,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369399410218505,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369404523134067,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369409633578955,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369414738600743,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369419862118264,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369424974260791,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369430086215295,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369435211211765,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369440329971276,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369445453056547,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369450560734536,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369455670930939,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369460793789457,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369465890466260,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369471010361838,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369476284160470,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369481400055556,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369486458107670,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369491544140618,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369496611122926,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369501676883111,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369506749866284,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369511806622559,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369516860446498,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369521912249140,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369526969130765,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369532061191025,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369537199370629,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369542253661588,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369547308420280,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369552363855652,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369557417709134,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369562532764633,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369567649357392,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369572762376222,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369577885696817,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369583005789711,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369588117483766,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369593232564550,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369598292283683,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369603414040255,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369608526542519,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369613638508365,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369618693811028,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369623813695067,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369628930422722,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369634054656908,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369639169713394,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369644283362519,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369649404793296,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369654526808138,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369659647467650,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369664759831165,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369669878055296,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369675002724731,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369680113619009,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369685206438418,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369690325774777,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369695449740100,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369700558523036,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369705658436255,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369710782633649,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369715899938033,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369721021958039,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369726142075027,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369731255346587,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369736374376489,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369741429085909,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369746486809953,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369751548572186,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369756611679720,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369761671346258,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369766740845940,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369771852724509,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369776955308501,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369782009225336,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369787065190689,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369792117859195,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369797170954592,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369802228305140,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369807280235344,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369812331377397,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369817386806879,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369822440625562,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369827565634769,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369832675384755,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369837830578691,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369842952890166,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369848046932749,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369853173351899,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369858256188990,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369863349048143,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369868470397634,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369873594168276,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369878649031388,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369883766659085,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369888839570099,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369893936608833,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369899059286416,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369904173610452,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369909293515808,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369914403887256,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369919525468155,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369924638945363,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369929762998745,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369934878601739,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369940003229550,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369945119657999,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369950239877157,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369955368114653,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369960495782847,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369965610568937,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369970730966660,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369975847060815,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369980958772997,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369986082369577,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369991206991715,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796369996326902428,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370001494822012,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370006562231284,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370011667769558,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370016806145931,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370021862718465,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370026918036774,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370031973452037,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370037024936134,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370042080440966,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370047133409105,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370052185510795,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370057237754648,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370062289356544,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370067344967114,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370072409000115,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370077520922155,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370082610176002,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370087702796532,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370092822669190,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370097877858120,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370103003040752,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370108117871328,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370113217829960,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370118274519472,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370123397688199,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370128522374072,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370133647509753,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370138701871353,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370143817803362,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370148934639419,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370154054975561,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370159175463893,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370164290081896,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370169414773707,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370174538401956,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370179663273053,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370184783849152,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370189883292682,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370195037500959,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370200146734136,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370205263218397,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370210381675464,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370215482553462,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370220581803425,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370225691763275,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370230809845073,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370235933386430,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370241054313482,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370246170554747,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370251323174976,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370256636699843,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370261704943143,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370266762152909,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370271816095002,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370276866474208,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370281919232832,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370286970847753,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370292021168219,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370297069808705,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370302123712371,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370307177494515,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370312235992388,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370317308374343,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370322362459724,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370327456842137,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370332556885804,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370337677870314,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370342790097618,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370347910462301,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370353031820321,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370358085526411,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370363201856191,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370368339907274,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370373460203848,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370378514738270,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370383638860397,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370388751429980,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370393870026372,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370398986380200,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370404110862516,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370409230322308,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370414350367806,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370419462450775,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370424573646477,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370429694485783,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370434823395801,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370439938013597,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370445062372345,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370450183685832,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370455301591175,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370460409893787,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370465522104955,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370470645077592,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370475758809975,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370480874956566,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370485982404114,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370491102908645,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370496579977239,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370501639343084,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370506698128305,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370511760703130,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370516814092586,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370521867572797,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370526918436036,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370531971760106,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370537022286410,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370542076882974,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370547126623945,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370552205239526,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370557296264430,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    },
+    {
+      "ns": 1796370562347633268,
+      "gpu_process_counts": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "foreign": 0
+    }
+  ],
+  "max_gap_s": 5.477068594
+}

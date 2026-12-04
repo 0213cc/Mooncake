@@ -1,0 +1,110 @@
+{
+  "A": {
+    "metadata_type": "p2p",
+    "log_level": "info",
+    "metrics": {
+      "enabled": false
+    },
+    "topology": {
+      "rdma_whitelist": [
+        "mlx5_4",
+        "mlx5_5"
+      ]
+    },
+    "transports": {
+      "rdma": {
+        "enable": true,
+        "device": {
+          "gid_index": 0
+        }
+      },
+      "nvlink": {
+        "enable": true
+      },
+      "tcp": {
+        "enable": false
+      },
+      "hp_tcp": {
+        "enable": false
+      },
+      "gds": {
+        "enable": false
+      },
+      "shm": {
+        "enable": false
+      }
+    },
+    "policy": [
+      {
+        "segment_type": "memory",
+        "transports": [
+          "rdma"
+        ],
+        "name": "remote-page-layer",
+        "same_machine": false,
+        "min_size": 524288
+      },
+      {
+        "segment_type": "memory",
+        "transports": [
+          "rdma"
+        ],
+        "name": "memory"
+      }
+    ]
+  },
+  "B": {
+    "metadata_type": "p2p",
+    "log_level": "info",
+    "metrics": {
+      "enabled": false
+    },
+    "topology": {
+      "rdma_whitelist": [
+        "mlx5_6",
+        "mlx5_7"
+      ]
+    },
+    "transports": {
+      "rdma": {
+        "enable": true,
+        "device": {
+          "gid_index": 0
+        }
+      },
+      "nvlink": {
+        "enable": true
+      },
+      "tcp": {
+        "enable": false
+      },
+      "hp_tcp": {
+        "enable": false
+      },
+      "gds": {
+        "enable": false
+      },
+      "shm": {
+        "enable": false
+      }
+    },
+    "policy": [
+      {
+        "segment_type": "memory",
+        "transports": [
+          "rdma"
+        ],
+        "name": "remote-page-layer",
+        "same_machine": false,
+        "min_size": 524288
+      },
+      {
+        "segment_type": "memory",
+        "transports": [
+          "rdma"
+        ],
+        "name": "memory"
+      }
+    ]
+  }
+}

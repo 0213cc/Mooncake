@@ -1315,6 +1315,17 @@ class StoreScatterTransferOperation::Impl {
         return aggregate_status_;
     }
 
+    Status waitUntilTerminal() {
+        if (classic_operation_) return classic_operation_->wait();
+#ifdef USE_TENT
+        while (!completed_) {
+            poll(true);
+            if (!completed_) std::this_thread::sleep_for(kPollInterval);
+        }
+#endif
+        return aggregate_status_;
+    }
+
     Status waitFor(std::chrono::nanoseconds timeout) {
         if (classic_operation_) return classic_operation_->waitFor(timeout);
 #ifdef USE_TENT
@@ -1531,7 +1542,7 @@ class StoreScatterTransferOperation::Impl {
         remaining_ = tent_requests_.size();
     }
 
-    void poll() {
+    void poll(bool require_terminal = false) {
         for (size_t task = 0; task < tent_requests_.size(); ++task) {
             const size_t index = native_indexes_[task];
             if (done_[index]) continue;
@@ -1540,6 +1551,7 @@ class StoreScatterTransferOperation::Impl {
                                                           transfer_status);
             if (!status.ok()) {
                 requestAbort(Status::Context(status.ToString()));
+                if (require_terminal) continue;
                 if (!abort_requested_ ||
                     std::chrono::steady_clock::now() >= abort_deadline_) {
                     complete(index, Status::Context(status.ToString()));
@@ -1550,6 +1562,10 @@ class StoreScatterTransferOperation::Impl {
             } else {
                 auto state = ToClassicTransferStatus(transfer_status.s);
                 if (!state) {
+                    if (require_terminal) {
+                        requestAbort(Status::Socket("unknown TENT state"));
+                        continue;
+                    }
                     complete(
                         index,
                         Status::Socket("unknown TENT scatter transfer status"));
@@ -1608,6 +1624,12 @@ StoreScatterTransferOperation::~StoreScatterTransferOperation() = default;
 Status StoreScatterTransferOperation::wait() {
     return impl_
                ? impl_->wait()
+               : Status::InvalidArgument("invalid scatter transfer operation");
+}
+
+Status StoreScatterTransferOperation::waitUntilTerminal() {
+    return impl_
+               ? impl_->waitUntilTerminal()
                : Status::InvalidArgument("invalid scatter transfer operation");
 }
 

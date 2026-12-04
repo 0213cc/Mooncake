@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+arm=$1
+export RELAY_INSTANCE=$2
+export RELAY_RUN="$RELAY_ROOT/$arm"
+export RELAY_BINDING_DIR="$TENT_BUILD/mooncake-integration"
+export MC_USE_TENT=1 GLOG_logtostderr=1 GLOG_v=0 GLOG_vmodule=proxy_manager=1
+export MC_STORE_TENT_NATIVE_RANGE_READS=1
+export MOONCAKE_LOCAL_HOSTNAME="$INFERENCE_IP" MOONCAKE_MASTER="$INFERENCE_IP:$MASTER_PORT"
+export MOONCAKE_PROTOCOL=rdma MOONCAKE_TE_META_DATA_SERVER=P2PHANDSHAKE
+export MOONCAKE_GLOBAL_SEGMENT_SIZE=0 MOONCAKE_ENABLE_SSD_OFFLOAD=0 MOONCAKE_CHECK_SERVER=0
+export NCCL_SOCKET_IFNAME=eth0 GLOO_SOCKET_IFNAME=eth0
+export MC_TENT_CONF="$RELAY_RUN/$RELAY_INSTANCE.json"
+if [[ $RELAY_INSTANCE == A ]]; then
+    export CUDA_VISIBLE_DEVICES=0,1 MOONCAKE_DEVICE=mlx5_4,mlx5_5
+    port=$PORT_A
+else
+    export CUDA_VISIBLE_DEVICES=2,3 MOONCAKE_DEVICE=mlx5_6,mlx5_7
+    port=$PORT_B
+fi
+export NCCL_IB_HCA="$MOONCAKE_DEVICE"
+options=()
+if [[ $arm == relay ]]; then options+=(--relay); fi
+python3 "$RELAY_ROOT/engine_config.py" "$INFERENCE_IP" "$MOONCAKE_DEVICE" "${options[@]}" > "$MC_TENT_CONF"
+export PYTHONPATH="$RELAY_ROOT/overlay:$SGLANG_SOURCE:$SGLANG_SITE"
+export CUDA_HOME="$SGLANG_SITE/nvidia/cu13"
+export PATH="$SGLANG_ENV/bin:$CUDA_HOME/bin:$PATH"
+export CPLUS_INCLUDE_PATH="$SGLANG_ENV/include${CPLUS_INCLUDE_PATH:+:$CPLUS_INCLUDE_PATH}"
+export LIBRARY_PATH="$SGLANG_ENV/lib${LIBRARY_PATH:+:$LIBRARY_PATH}"
+export TORCH_EXTENSIONS_DIR="$RELAY_ROOT/torch-extensions"
+export LD_LIBRARY_PATH="$CUDA_HOME/lib:$SGLANG_SITE/nvidia/cudnn/lib:$SGLANG_SITE/nvidia/nccl/lib:$SGLANG_SITE/nvidia/nvshmem/lib:$SGLANG_SITE/nvidia/cusparselt/lib:$TENT_LIBS:$SGLANG_ENV/lib"
+export TRITON_CACHE_DIR="$JIT_CACHE/$RELAY_INSTANCE/triton"
+export TORCHINDUCTOR_CACHE_DIR="$JIT_CACHE/$RELAY_INSTANCE/inductor"
+export FLASHINFER_WORKSPACE_BASE="$JIT_CACHE/$RELAY_INSTANCE"
+export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 TOKENIZERS_PARALLELISM=false
+exec "$SGLANG_ENV/bin/python" -u "$RELAY_ROOT/serve.py" \
+    --model-path "$MODEL_PATH" --tp 2 --page-size 512 --mem-fraction-static 0.72 \
+    --max-total-tokens 65536 --max-running-requests 16 --chunked-prefill-size 8192 \
+    --enable-unified-cache-external-linker --unified-cache-external-linker-backend mooncake \
+    --attention-backend flashinfer --disable-custom-all-reduce \
+    --cuda-graph-backend-decode full --cuda-graph-max-bs-decode 16 \
+    --cuda-graph-backend-prefill disabled --enable-cache-report --enable-metrics \
+    --random-seed 27183 --trust-remote-code --host 127.0.0.1 --port "$port"

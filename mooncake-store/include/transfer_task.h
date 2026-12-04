@@ -346,6 +346,7 @@ class StoreScatterTransferOperation {
         const StoreScatterTransferOperation&) = delete;
 
     Status wait();
+    Status waitUntilTerminal();
     Status waitFor(std::chrono::nanoseconds timeout);
 
    private:

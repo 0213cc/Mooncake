@@ -245,26 +245,32 @@ void CompleteScatterRanges(
     Client& client, ScatterRangeBuilder& builder,
     std::vector<tl::expected<int64_t, ErrorCode>>& results,
     const std::vector<std::optional<ErrorCode>>& entry_errors,
-    const char* submit_fail_msg, const char* entry_fail_prefix) {
+    TransferIntent intent, bool native_read) {
     if (builder.empty()) {
         return;
     }
-    auto operation = client.SubmitScatter(builder.ranges());
-    if (!operation) {
-        LOG(ERROR) << submit_fail_msg;
-        for (auto& result : results) {
-            if (result.has_value()) {
-                result = tl::unexpected(ErrorCode::TRANSFER_FAIL);
-            }
-        }
-        return;
+    Status status;
+    if (native_read) {
+        auto operation = client.SubmitScatterNative(builder.ranges(), intent);
+        status = operation
+                     ? operation->waitUntilTerminal()
+                     : Status::Context("Failed to submit batch range read");
+    } else {
+        auto operation = client.SubmitScatter(builder.ranges(), intent);
+        status = operation
+                     ? operation->wait()
+                     : Status::Context("Failed to submit batch range read");
     }
-    (void)operation->wait();
+    if (!status.ok() &&
+        std::none_of(entry_errors.begin(), entry_errors.end(),
+                     [](const auto& error) { return error.has_value(); })) {
+        MarkScatterOperationFailure(results, entry_errors, status);
+    }
     for (size_t i = 0; i < results.size(); ++i) {
         if (!results[i].has_value() || !entry_errors[i].has_value()) {
             continue;
         }
-        LOG(ERROR) << entry_fail_prefix << ", entry=" << i
+        LOG(ERROR) << "Range read failed, entry=" << i
                    << ", error=" << static_cast<int>(entry_errors[i].value());
         results[i] = tl::unexpected(entry_errors[i].value());
     }
@@ -4832,9 +4838,11 @@ std::vector<tl::expected<int64_t, ErrorCode>> Client::BatchTransferReadRanges(
         results[i] = transferred;  // optimistic; corrected on await
     }
 
-    CompleteScatterRanges(*this, builder, results, entry_errors,
-                          "Failed to submit batch range read",
-                          "Range read failed");
+    const char* native_reads = std::getenv("MC_STORE_TENT_NATIVE_RANGE_READS");
+    CompleteScatterRanges(*this, builder, results, entry_errors, intent,
+                          native_reads && std::strcmp(native_reads, "1") == 0 &&
+                              transfer_engine_ &&
+                              transfer_engine_->isUsingTent());
     return results;
 }
 
