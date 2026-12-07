@@ -1,0 +1,80 @@
+{
+  "before": {
+    "ns": 1796626439685276396,
+    "nic": {
+      "mlx5_4": {
+        "PortRcvData": 330808803437008,
+        "PortXmitData": 233722610274992
+      },
+      "mlx5_5": {
+        "PortRcvData": 274990273636056,
+        "PortXmitData": 68090203434208
+      },
+      "mlx5_6": {
+        "PortRcvData": 194867004238836,
+        "PortXmitData": 143744573531172
+      },
+      "mlx5_7": {
+        "PortRcvData": 114479594459208,
+        "PortXmitData": 47536103783388
+      }
+    },
+    "donor_tx": [
+      3305656637245440,
+      3429410264139776
+    ],
+    "servers": {
+      "A": {
+        "num_running_reqs": 0.0,
+        "num_queue_reqs": 0.0,
+        "num_requests_total": 53.0
+      },
+      "B": {
+        "num_running_reqs": 0.0,
+        "num_queue_reqs": 0.0,
+        "num_requests_total": 2.0
+      }
+    },
+    "end_ns": 1796626440143288420,
+    "unexpected_gpu_processes": 0
+  },
+  "after": {
+    "ns": 1796626453229711023,
+    "nic": {
+      "mlx5_4": {
+        "PortRcvData": 330822993405016,
+        "PortXmitData": 233722627328480
+      },
+      "mlx5_5": {
+        "PortRcvData": 275004463604064,
+        "PortXmitData": 68090220487696
+      },
+      "mlx5_6": {
+        "PortRcvData": 194880795131684,
+        "PortXmitData": 143744590105060
+      },
+      "mlx5_7": {
+        "PortRcvData": 114493327970440,
+        "PortXmitData": 47536120288316
+      }
+    },
+    "donor_tx": [
+      3305670607227904,
+      3429424234119168
+    ],
+    "servers": {
+      "A": {
+        "num_running_reqs": 0.0,
+        "num_queue_reqs": 0.0,
+        "num_requests_total": 53.0
+      },
+      "B": {
+        "num_running_reqs": 0.0,
+        "num_queue_reqs": 0.0,
+        "num_requests_total": 110.0
+      }
+    },
+    "end_ns": 1796626453813856575,
+    "unexpected_gpu_processes": 0
+  }
+}

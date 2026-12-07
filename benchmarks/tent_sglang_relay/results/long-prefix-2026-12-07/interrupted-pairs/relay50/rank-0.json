@@ -1,0 +1,76 @@
+{
+  "config": {
+    "metadata_type": "p2p",
+    "log_level": "info",
+    "metrics": {
+      "enabled": false
+    },
+    "topology": {
+      "rdma_whitelist": [
+        "mlx5_4",
+        "mlx5_5",
+        "mlx5_6",
+        "mlx5_7"
+      ]
+    },
+    "transports": {
+      "rdma": {
+        "enable": true,
+        "device": {
+          "gid_index": 0
+        }
+      },
+      "nvlink": {
+        "enable": true
+      },
+      "tcp": {
+        "enable": false
+      },
+      "hp_tcp": {
+        "enable": false
+      },
+      "gds": {
+        "enable": false
+      },
+      "shm": {
+        "enable": false
+      }
+    },
+    "policy": [
+      {
+        "segment_type": "memory",
+        "same_machine": false,
+        "local_memory": "cuda",
+        "remote_memory": "cpu",
+        "devices": [
+          "mlx5_6",
+          "mlx5_7"
+        ],
+        "name": "donor-ingress",
+        "remote_read_percent": 50,
+        "min_size": 524288,
+        "gpu_read_relay": {
+          "destination": 0,
+          "via": 2,
+          "ingress_nic": "mlx5_4"
+        }
+      },
+      {
+        "name": "memory_default",
+        "segment_type": "memory",
+        "devices": [
+          "mlx5_6",
+          "mlx5_7"
+        ]
+      }
+    ]
+  },
+  "serving": {
+    "visible": "2,3,0,1",
+    "gpu_id": 0,
+    "tp_rank": 0,
+    "native_range_reads": "1",
+    "store_nics": "mlx5_4,mlx5_5,mlx5_6,mlx5_7",
+    "binding_sha256": "2bbb6af4457445d402ad66e544efd2d9f63c93f80a03dc9d1ed64ad4ca1926f5"
+  }
+}

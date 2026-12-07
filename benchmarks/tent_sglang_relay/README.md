@@ -4,6 +4,8 @@
 
 ## 四网卡回放
 
+单请求的远端页数扫描，以及两个不同输入进入同一批 KV 读取时的逐请求 TTFT，见[长前缀与双请求合批实验](results/long-prefix-2026-12-07/README.md)。
+
 `four-direct` 将 `mlx5_4/5/6/7` 全部开放给 TENT 原生直连。`four-split` 将常规 RDMA 流量限制在 `mlx5_6/7`，已准入的两条中转路径分别使用 `mlx5_4` 和 `mlx5_5`。推理节点和存储节点分别挂载 32 GiB 和 112 GiB。负载标定、真实读取与调度排队的重叠、十分钟 TTFT 和内容核验见[四网卡直连与空闲 GPU 中转的推理回放](results/four-nic-2026-12-07/README.md)。
 
 使用专用 master 和两端 holder，待 A、B 均就绪后执行 `bash four_nic.sh warm 12`。停止空闲 B，保留预热实例 A，然后分别执行 `bash four_nic.sh replay 12 four-direct 0 direct4`、`bash four_nic.sh replay 12 four-split 25 relay25`、`bash four_nic.sh replay 12 four-split 50 relay50`。各组读取完全相同的输入和到达时间，计时前校验目标显存，正式回放后串行核对 32 个 prompt。

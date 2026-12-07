@@ -1,0 +1,29 @@
+{
+  "model_name": "DeepSeek-V2-Lite-Chat",
+  "sglang_snapshot": "SGLang_611a703",
+  "mooncake_base_commit": "9f405a6e062b1d88cce7a872c6c10b7f998be6b2",
+  "mooncake_repository": "0213cc/Mooncake",
+  "mooncake_branch": "feat/tent-gpu-read-relay",
+  "last_engine_source_commit": "f6601953",
+  "cmake_home_directory": "0213cc-tent-relay.gdH2S4/checkout",
+  "inference_mapped_binding": "build/mooncake-integration/_store.cpython-312-x86_64-linux-gnu.so",
+  "storage_mapped_binding": "payload/mooncake-integration/_store.cpython-312-x86_64-linux-gnu.so",
+  "both_mapped_bindings_sha256": "2bbb6af4457445d402ad66e544efd2d9f63c93f80a03dc9d1ed64ad4ca1926f5",
+  "sha256": {
+    "model_config": "f346286b0f1c8b044252fd54cb4fa78b9fab6472a6e8bebb9edfe03d414ea03d",
+    "sglang_tokenizer_manager": "b6db5cdaf8dee890d0184fbaee77e1dbd1c88f705c623384242a6737de02eaf7",
+    "sglang_mooncake_linker": "603fdfa17353071dcdd569508d97f3a6326df87068c27c03ee266eb293dcb774"
+  },
+  "gpu_models": [
+    "NVIDIA H100 80GB HBM3",
+    "NVIDIA H100 80GB HBM3",
+    "NVIDIA H100 80GB HBM3",
+    "NVIDIA H100 80GB HBM3"
+  ],
+  "nics": {
+    "mlx5_4": "400 Gb/sec (4X NDR)",
+    "mlx5_5": "400 Gb/sec (4X NDR)",
+    "mlx5_6": "400 Gb/sec (4X NDR)",
+    "mlx5_7": "400 Gb/sec (4X NDR)"
+  }
+}

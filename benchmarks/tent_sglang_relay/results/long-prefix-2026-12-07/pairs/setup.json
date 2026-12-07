@@ -1,0 +1,32 @@
+{
+  "trace_sha256": "b8cbb061a85206d729d91cdc2981f43c9e0d99209dce588d3af5f7934408b9df",
+  "segments": [
+    {
+      "remote": true,
+      "bytes": 120259084288,
+      "protocol": "rdma"
+    },
+    {
+      "remote": false,
+      "bytes": 34359738368,
+      "protocol": "rdma"
+    }
+  ],
+  "warmed_pages": 945,
+  "final_placement_checked": true,
+  "page_bytes": 15925248,
+  "background_before": [
+    "index, memory.used [MiB], utilization.gpu [%]",
+    "0, 0 MiB, 0 %",
+    "1, 0 MiB, 0 %",
+    "2, 0 MiB, 0 %",
+    "3, 0 MiB, 0 %"
+  ],
+  "background_paused": [
+    "index, memory.used [MiB], utilization.gpu [%]",
+    "0, 0 MiB, 0 %",
+    "1, 0 MiB, 0 %",
+    "2, 0 MiB, 0 %",
+    "3, 0 MiB, 0 %"
+  ]
+}
