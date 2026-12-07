@@ -38,6 +38,40 @@ class CrossInstanceTest(unittest.TestCase):
             self.assertEqual(alternate["min_size"], 512 << 10)
             self.assertNotEqual(alternate["devices"], single["policy"][0]["devices"])
 
+    def test_manual_share_keeps_native_direct_selection(self):
+        visible = (2, 3, 0, 1)
+        for rank in (0, 1):
+            baseline = configuration("host", "B", rank, "native", 0)
+            self.assertNotIn("policy", baseline)
+            self.assertEqual(
+                baseline["topology"]["rdma_whitelist"], ["mlx5_6", "mlx5_4"]
+            )
+            single = configuration("host", "B", rank, "native-single", 0)
+            self.assertEqual(
+                single, dict(baseline, topology={"rdma_whitelist": ["mlx5_6"]})
+            )
+            self.assertEqual(configuration("host", "B", rank, "manual", 0), baseline)
+            for share in (25, 100):
+                manual = configuration("host", "B", rank, "manual", share)
+                selected, fallback = manual.pop("policy")
+                self.assertEqual(manual, baseline)
+                self.assertEqual(
+                    fallback, {"name": "memory_default", "segment_type": "memory"}
+                )
+                self.assertFalse(selected["same_machine"])
+                self.assertEqual(selected["remote_read_percent"], share)
+                self.assertNotIn("devices", selected)
+                self.assertNotIn("transports", selected)
+                hop = selected["gpu_read_relay"]
+                self.assertEqual(hop["ingress_nic"], "mlx5_4")
+                self.assertEqual(
+                    (visible[hop["via"]], visible[hop["destination"]]), (rank, rank + 2)
+                )
+                self.assertEqual(
+                    configuration("host", "A", rank, "manual", share),
+                    configuration("host", "A", rank, "native", 0),
+                )
+
     def test_arrivals_reuse_seeded_inputs_and_preserve_bursts(self):
         samples = [
             (index, offset, 16, str(index), {})

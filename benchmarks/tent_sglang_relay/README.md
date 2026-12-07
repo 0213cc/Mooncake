@@ -2,9 +2,24 @@
 
 实例 A 在物理 GPU0/1 上预热 KV 页，实例 B 在物理 GPU2/3 上接收重复请求。两个实例均为 TP=2。A 在回放期间保留模型和设备缓存，停止接收推理请求。B 的两个 rank 可以分别借用 GPU0、GPU1 的显存作为 RDMA 落点，随后经 NVLink 把数据送达运行推理的 GPU2、GPU3。中转显存由 B 的 TENT 进程注册和管理。
 
-[实测报告、时延图和逐请求记录](results/cross-instance-2026-12-04/README.md)
+## 原生直连与手动分流
 
-## 对照设计
+| B 启动方式 | 直连选择 | 中转选择 |
+| --- | --- | --- |
+| `bash receiver.sh start one native-single` | TENT 原生选择，仅向 B 开放 `mlx5_6` | 关闭 |
+| `bash receiver.sh start two native` | TENT 原生选择，开放 `mlx5_6,mlx5_4` | 关闭 |
+| `RELAY_PERCENT=0 bash receiver.sh start zero manual` | 与 `native` 生成相同的配置 | 关闭 |
+| `RELAY_PERCENT=25 bash receiver.sh start split manual` | 剩余读和准入失败的读均交给原生选择 | 合格读按地址选取 25%，仅已准入的 RDMA 腿指定 `mlx5_4` |
+
+每次只启动一个 B。`RELAY_PERCENT` 接受 0–100 的整数，`manual` 默认 0。512 KiB 门槛作用于 TENT 参与选路的 READ。地址散列确定候选份额，实际中转字节还取决于地址复用、长度、NVLink 可达性和缓冲池余量。100 表示尝试中转全部合格读。两个 B rank 看到的设备顺序为 `2,3,0,1`，所以两条中转的物理映射分别为 GPU0→GPU2 和 GPU1→GPU3，直连始终投递到对应的 GPU2 或 GPU3。A 的路由始终使用原生配置。
+
+原版 TENT 对照使用独立编译的 `27e01327`、`native` 和 `MC_STORE_TENT_NATIVE_RANGE_READS=0`。`TENT_BUILD`、`TENT_LIBS`、`RELAY_OVERLAY` 分别指定该组的构建目录、动态库和 Python 包覆盖目录。`serve.py` 会校验每个 rank 装入的 `_store`。修复版 `manual` 设为 0 时默认也使用上游 Store 的 scatter 入口。正比例需要可等待中转完成的 native ranged reads，脚本会自动启用；另跑 `MC_STORE_TENT_NATIVE_RANGE_READS=1 RELAY_PERCENT=0` 可单独比较同一 Store 入口下的分流开销。
+
+比较各组时使用相同的预热页、全新的 B、同一个异步客户端和到达序列，报告成功请求的客户端 TTFT P50/P95/P99、全部到达的完成率及两个 rank 从远端读取的字节。正式计时关闭逐请求日志。在单独的短诊断窗口开启 `RELAY_ROUTE_LOG=1`，用 `evidence.py --route-log` 检查实际准入的路径和字节。
+
+## 历史固定网卡对照
+
+2026-12-04 的 `single`、`dual`、`relay` 保留了当时的固定网卡规则。`dual` 强制部分地址走第二入口，原生多网卡调度的对照使用 `native`。[历史实测与逐请求记录](results/cross-instance-2026-12-04/README.md)
 
 | 路径 | 主路径 | 满足分流条件的远端 KV 读 |
 | --- | --- | --- |

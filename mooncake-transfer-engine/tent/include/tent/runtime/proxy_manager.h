@@ -31,6 +31,7 @@ namespace tent {
 class TransferEngineImpl;
 class TaskInfo;
 struct StageBufferCache;
+struct GpuReadRelay;
 namespace internal {
 class RemoteStageOperation;
 }
@@ -63,8 +64,8 @@ class ProxyManager {
     Status submit(TaskInfo* task, BatchID batch,
                   const std::vector<std::string>& params);
 
-    bool trySubmitGpuReadRelay(TaskInfo* task, BatchID batch, int destination,
-                               int via);
+    bool trySubmitGpuReadRelay(TaskInfo* task, BatchID batch,
+                               const GpuReadRelay& relay);
 
     Status getStatus(TaskInfo* task, TransferStatus& task_status);
 
@@ -152,6 +153,7 @@ class ProxyManager {
         std::queue<StagingTask> queue;
     };
     const static size_t kShards = 8;
+    std::atomic<size_t> next_relay_shard_{0};
     WorkerShard shards_[kShards];
 };
 }  // namespace tent

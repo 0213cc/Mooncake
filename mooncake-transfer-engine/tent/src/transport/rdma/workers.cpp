@@ -755,10 +755,7 @@ void Workers::asyncPostSend() {
         }
     }
 
-    for (auto& entry : worker.requests) {
-        auto& path = entry.first;
-        auto& slices = entry.second;
-        if (slices.empty()) continue;
+    postActivePaths(worker.requests, [&](const PostPath& path, auto& slices) {
         slices.erase(std::remove_if(slices.begin(), slices.end(),
                                     [&](RdmaSlice* slice) {
                                         if (!dropUnpostableSlice(worker, slice))
@@ -774,7 +771,7 @@ void Workers::asyncPostSend() {
                                         return true;
                                     }),
                      slices.end());
-        if (slices.empty()) continue;
+        if (slices.empty()) return;
         auto endpoint = getEndpoint(path);
         if (!endpoint) {
             std::vector<RdmaSlice*> clone;
@@ -809,7 +806,7 @@ void Workers::asyncPostSend() {
                     submitFromTick(worker, slice);
                 }
             }
-            continue;
+            return;
         }
 
         // RFC #2792 (opt-in): these slices all contend for one NIC path
@@ -871,7 +868,7 @@ void Workers::asyncPostSend() {
         if (num_submitted) {
             slices.erase(slices.begin(), slices.begin() + num_submitted);
         }
-    }
+    });
 }
 
 void Workers::promoteTimedOutRequests(WorkerContext& worker) {

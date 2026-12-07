@@ -359,8 +359,10 @@ Status ProxyManager::submit(TaskInfo* task, BatchID batch,
 }
 
 bool ProxyManager::trySubmitGpuReadRelay(TaskInfo* task, BatchID batch,
-                                         int destination, int via) {
+                                         const GpuReadRelay& relay) {
 #ifdef USE_CUDA
+    const auto destination = relay.destination;
+    const auto via = relay.via;
     const auto& request = task->request;
     if (request.opcode != Request::READ || !request.length ||
         getCudaDeviceForPtr(request.source) != destination)
@@ -396,6 +398,8 @@ bool ProxyManager::trySubmitGpuReadRelay(TaskInfo* task, BatchID batch,
         pinStageBuffer(location, other_slot, false).ok())
         staged.relay_slots.push_back(other_slot);
     staged.flush_relay = *flush;
+    if (relay.ingress_device_mask)
+        task->device_mask = *relay.ingress_device_mask;
     task->staging = true;
     VLOG(1) << "GPU read relay: RDMA -> " << location
             << " -> NVLink -> cuda:" << destination
@@ -411,7 +415,13 @@ void ProxyManager::enqueue(StagingTask staging_task) {
     staging_task.native->staging_status.store(PENDING,
                                               std::memory_order_relaxed);
     static std::atomic<size_t> next_queue_index(0);
-    thread_local size_t id = next_queue_index.fetch_add(1) % kShards;
+    thread_local const size_t submitter_shard =
+        next_queue_index.fetch_add(1) % kShards;
+    const size_t id =
+        staging_task.relay_slots.empty()
+            ? submitter_shard
+            : next_relay_shard_.fetch_add(1, std::memory_order_relaxed) %
+                  kShards;
     {
         std::lock_guard<std::mutex> lk(shards_[id].mu);
         shards_[id].queue.push(std::move(staging_task));

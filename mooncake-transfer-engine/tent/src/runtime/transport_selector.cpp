@@ -241,9 +241,21 @@ void TransportSelector::loadPolicies() {
             };
             int destination = ordinal("destination");
             int via = ordinal("via");
-            if (destination >= 0 && via >= 0 && destination != via)
+            if (relay.contains("ingress_nic")) {
+                const auto& nic = relay["ingress_nic"];
+                if (!nic.is_string() ||
+                    nic.get_ref<const std::string&>().empty()) {
+                    LOG(WARNING) << "Skip policy " << policy.name
+                                 << ": invalid relay ingress_nic";
+                    continue;
+                }
+                policy.relay_ingress_nic = nic.get<std::string>();
+            }
+            if (destination >= 0 && via >= 0 && destination != via) {
                 policy.gpu_read_relay = GpuReadRelay{destination, via};
-            else
+                if (policy.relay_ingress_nic)
+                    policy.gpu_read_relay->ingress_device_mask = 0;
+            } else
                 LOG(WARNING) << "Ignoring invalid gpu_read_relay for policy "
                              << policy.name;
         }
@@ -337,6 +349,17 @@ TransportSelector::TransportSelector(std::shared_ptr<Config> config)
 
 void TransportSelector::resolveDeviceMasks() {
     for (auto& policy : policies_) {
+        if (policy.gpu_read_relay && policy.relay_ingress_nic) {
+            int device =
+                topology_ ? topology_->getNicId(*policy.relay_ingress_nic) : -1;
+            const bool resolved = device >= 0 && device < kDeviceMaskBits;
+            policy.gpu_read_relay->ingress_device_mask =
+                resolved ? 1ULL << device : 0;
+            if (topology_ && !resolved)
+                LOG(WARNING) << "Disabling GPU relay for " << policy.name
+                             << ": cannot resolve ingress NIC "
+                             << *policy.relay_ingress_nic;
+        }
         // Unconditional: a mask resolved against a topology we no longer hold
         // would keep naming NIC ids that now mean something else.
         if (!topology_ || policy.devices.empty()) {
@@ -648,9 +671,11 @@ SelectionResult TransportSelector::select(
         --transport_index;
     }
     if (result.transport == UNSPEC) return result;
-    if (matching_policy->gpu_read_relay && result.transport == RDMA &&
-        original_index == 0 && context.opcode == Request::READ &&
-        hint == UNSPEC && !context.same_machine && !context.local_segment &&
+    if (matching_policy->gpu_read_relay &&
+        matching_policy->gpu_read_relay->ingress_device_mask != 0 &&
+        result.transport == RDMA && original_index == 0 &&
+        context.opcode == Request::READ && hint == UNSPEC &&
+        !context.same_machine && !context.local_segment &&
         context.segment_type == SegmentType::Memory &&
         context.local_memory_type == MTYPE_CUDA &&
         context.remote_memory_type == MTYPE_CPU && context.buffer_transports &&

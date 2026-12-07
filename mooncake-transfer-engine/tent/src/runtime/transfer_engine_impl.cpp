@@ -2442,8 +2442,7 @@ Status TransferEngineImpl::commitPreparedSubmit(
 
         if (prepared.allow_gpu_read_relay && owner.route.gpu_read_relay &&
             staging_proxy_->trySubmitGpuReadRelay(
-                &task, (BatchID)batch, owner.route.gpu_read_relay->destination,
-                owner.route.gpu_read_relay->via)) {
+                &task, (BatchID)batch, *owner.route.gpu_read_relay)) {
             task.post_time = std::chrono::steady_clock::now();
             merged_task_id_map[merged_task_id] = task;
             continue;
@@ -2800,8 +2799,7 @@ Status TransferEngineImpl::dispatchQueuedOwner(QueueOwnerId owner_id) {
 
     if (queued.allow_gpu_read_relay && route.gpu_read_relay &&
         staging_proxy_->trySubmitGpuReadRelay(&task, (BatchID)batch,
-                                              route.gpu_read_relay->destination,
-                                              route.gpu_read_relay->via)) {
+                                              *route.gpu_read_relay)) {
         task.post_time = std::chrono::steady_clock::now();
         return markQueuedOwnerSubmitted(owner_id);
     }

@@ -1852,6 +1852,42 @@ std::shared_ptr<Topology> topologyWithNics(size_t count) {
     return topology;
 }
 
+TEST(TransportSelectorTest,
+     ManualRelayResolvesOnlyItsIngressAndKeepsDirectRails) {
+    auto conf = std::make_shared<Config>();
+    conf->set(
+        "policy",
+        json::array(
+            {{{"name", "manual"},
+              {"segment_type", "memory"},
+              {"transports", {"rdma"}},
+              {"devices", {"mlx5_0", "mlx5_1"}},
+              {"gpu_read_relay",
+               {{"destination", 0}, {"via", 2}, {"ingress_nic", "mlx5_2"}}}}}));
+    TransportSelector selector(conf);
+    std::vector<TransportType> registered{RDMA};
+    SelectionContext context{};
+    context.segment_type = SegmentType::Memory;
+    context.local_memory_type = MTYPE_CUDA;
+    context.remote_memory_type = MTYPE_CPU;
+    context.buffer_transports = &registered;
+    auto rdma = std::make_shared<FakeTransport>(RDMA);
+    rdma->setGpuToDram(true);
+    std::array<std::shared_ptr<Transport>, kSupportedTransportTypes>
+        transports{};
+    transports[RDMA] = rdma;
+    EXPECT_FALSE(selector.select(context, transports).gpu_read_relay);
+    selector.setTopology(topologyWithNics(3));
+    auto selected = selector.select(context, transports);
+    ASSERT_TRUE(selected.gpu_read_relay);
+    EXPECT_EQ(selected.device_mask, 3u);
+    EXPECT_EQ(selected.gpu_read_relay->ingress_device_mask.value(), 4u);
+    selector.setTopology(topologyWithNics(2));
+    selected = selector.select(context, transports);
+    EXPECT_FALSE(selected.gpu_read_relay);
+    EXPECT_EQ(selected.device_mask, 3u);
+}
+
 uint64_t selectDeviceMask(TransportSelector& selector) {
     std::array<std::shared_ptr<Transport>, kSupportedTransportTypes>
         transports{};

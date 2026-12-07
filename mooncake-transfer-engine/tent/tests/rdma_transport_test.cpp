@@ -68,6 +68,33 @@ constexpr int kGdrFailureThreshold = 2;
 // Friend accessor for driving initializeContexts() without a full install().
 class RdmaTransportTestPeer {
    public:
+    static void checkPostPathChurn() {
+        Workers::GroupedRequests paths;
+        RdmaSlice first{}, second{};
+        Workers::PostPath blocked{0, 1, 0};
+        paths[blocked] = {&first, &second};
+        for (SegmentID segment = 2; segment < 2048; ++segment) {
+            for (int nic : {0, 1}) paths[{nic, segment, 0}] = {&first};
+            size_t visited = 0;
+            Workers::postActivePaths(
+                paths, [&](const auto& path, auto& pending) {
+                    ++visited;
+                    if (path == blocked) {
+                        if (pending.size() == 2) pending.erase(pending.begin());
+                        EXPECT_EQ(pending.front(), &second);
+                    } else {
+                        pending.clear();
+                    }
+                });
+            EXPECT_EQ(visited, 3u);
+            EXPECT_LE(paths.size(), Workers::kCachedPostPaths + 1);
+        }
+        EXPECT_EQ(paths.at(blocked).size(), 1u);
+        Workers::postActivePaths(
+            paths, [](const auto&, auto& pending) { pending.clear(); });
+        EXPECT_LE(paths.size(), Workers::kCachedPostPaths);
+    }
+
     static Status generatePostPath(Workers& workers, RdmaSlice* slice) {
         const int previous = tl_wid;
         tl_wid = 0;
@@ -681,6 +708,10 @@ bool waitBatchDone(TransferEngine& engine, BatchID batch) {
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
     return false;
+}
+
+TEST(RdmaWorkerTest, RetiresHistoricalPostPathsAndPreservesBlockedSlices) {
+    RdmaTransportTestPeer::checkPostPathChurn();
 }
 
 TEST(RdmaParamsTest, DefaultsKeepLaneCountsAligned) {

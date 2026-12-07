@@ -103,6 +103,7 @@ struct SelectionContext {
 struct GpuReadRelay {
     int destination;
     int via;
+    std::optional<uint64_t> ingress_device_mask{};
 };
 
 /**
@@ -163,6 +164,7 @@ struct SelectionPolicy {
     uint64_t resolved_device_mask{~0ULL};
     std::optional<GpuReadRelay> gpu_read_relay{};
     std::optional<unsigned> remote_read_percent{};
+    std::optional<std::string> relay_ingress_nic{};
 };
 
 /**

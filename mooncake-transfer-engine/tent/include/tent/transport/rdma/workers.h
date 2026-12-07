@@ -313,6 +313,20 @@ class Workers {
     using GroupedRequests =
         std::unordered_map<PostPath, std::vector<RdmaSlice*>, PostPathHash>;
 
+    static constexpr size_t kCachedPostPaths = 8;
+
+    template <typename Post>
+    static void postActivePaths(GroupedRequests& requests, Post&& post) {
+        for (auto path = requests.begin(); path != requests.end();) {
+            auto& pending = path->second;
+            if (!pending.empty()) post(path->first, pending);
+            if (pending.empty() && requests.size() > kCachedPostPaths)
+                path = requests.erase(path);
+            else
+                ++path;
+        }
+    }
+
     struct PerfMetric {
         void add(double val) { samples.push_back(val); }
         size_t count() { return samples.size(); }

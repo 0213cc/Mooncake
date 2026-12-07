@@ -32,6 +32,8 @@ def run_rank(server_args, port_args, gpu_id, tp_rank, *args, **kwargs):
                 "visible": os.environ["CUDA_VISIBLE_DEVICES"],
                 "gpu_id": gpu_id,
                 "tp_rank": tp_rank,
+                "native_range_reads": os.environ["MC_STORE_TENT_NATIVE_RANGE_READS"],
+                "store_nics": os.environ["MOONCAKE_DEVICE"],
             }
         ),
         file=log,
