@@ -12,7 +12,7 @@ from mooncake import _store
 
 def remote_pages(args):
     placements = json.loads(args.placements.read_text())
-    window = json.loads((args.source / "route-window.json").read_text())
+    window = json.loads((args.source / f"{args.label}-window.json").read_text())
     keys = set()
     with (args.source / "reads-B-0.jsonl").open() as stream:
         next(stream)
@@ -91,6 +91,7 @@ if __name__ == "__main__":
     parser.add_argument("placements", type=Path)
     parser.add_argument("storage_host")
     parser.add_argument("rank", type=int, choices=(0, 1))
+    parser.add_argument("--label", default="route")
     parser.add_argument("--pages", type=int, default=8)
     args = parser.parse_args()
     set_level = ctypes.CDLL("libglog.so.2")._ZN6google12SetVLOGLevelEPKci

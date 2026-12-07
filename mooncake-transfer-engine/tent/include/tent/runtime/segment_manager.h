@@ -28,6 +28,7 @@
 #include <thread>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 #include <variant>
 
 #include "tent/runtime/segment.h"
@@ -66,8 +67,8 @@ class SegmentManager {
 
     Status getRemote(SegmentDescRef &desc, const std::string &segment_name);
 
-    // Invalidates the thread-local cache.
-    // This only affects the calling thread's cache.
+    // Drop this thread's copy and force the next miss to fetch from the
+    // registry.
     Status invalidateRemote(SegmentID handle);
 
     // Invalidates all threads' caches.
@@ -201,7 +202,18 @@ class SegmentManager {
     void addSubscriber(const std::string &subscriber_addr);
 
    private:
-    Status getRemote(SegmentDescRef &desc, SegmentID handle);
+    struct OpenRemoteSegment {
+        explicit OpenRemoteSegment(std::string name) : name(std::move(name)) {}
+        std::string name;
+        std::mutex mutex;
+        std::shared_ptr<const SegmentDesc> snapshot;
+        uint64_t version = 0;
+        uint64_t fetched_at = 0;
+    };
+
+    std::shared_ptr<OpenRemoteSegment> findRemote(SegmentID handle);
+    Status loadRemoteSnapshot(SegmentDescRef &desc, SegmentID handle,
+                              uint64_t version, uint64_t &last_refresh);
 
     Status makeFileRemote(SegmentDescRef &desc,
                           const std::string &segment_name);
@@ -215,7 +227,8 @@ class SegmentManager {
 
    private:
     RWSpinlock lock_;
-    std::unordered_map<SegmentID, std::string> id_to_name_map_;
+    std::unordered_map<SegmentID, std::shared_ptr<OpenRemoteSegment>>
+        open_segments_;
     std::unordered_map<std::string, SegmentID> name_to_id_map_;
     std::atomic<SegmentID> next_id_;
 

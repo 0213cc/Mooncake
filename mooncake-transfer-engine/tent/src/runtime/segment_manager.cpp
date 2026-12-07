@@ -14,6 +14,7 @@
 
 #include "tent/runtime/segment_manager.h"
 
+#include <algorithm>
 #include <cassert>
 #include <filesystem>
 #include <set>
@@ -52,7 +53,8 @@ Status SegmentManager::openRemote(SegmentID &handle,
     } else {
         handle = next_id_.fetch_add(1, std::memory_order_relaxed);
         name_to_id_map_[segment_name] = handle;
-        id_to_name_map_[handle] = segment_name;
+        open_segments_[handle] =
+            std::make_shared<OpenRemoteSegment>(segment_name);
         LOG(INFO) << "Opened segment #" << handle << ": " << segment_name;
         version_.fetch_add(1, std::memory_order_relaxed);
     }
@@ -61,11 +63,11 @@ Status SegmentManager::openRemote(SegmentID &handle,
 
 Status SegmentManager::closeRemote(SegmentID handle) {
     RWSpinlock::WriteGuard guard(lock_);
-    if (!id_to_name_map_.count(handle))
+    auto segment = open_segments_.find(handle);
+    if (segment == open_segments_.end())
         return Status::InvalidArgument("Invalid segment handle" LOC_MARK);
-    auto segment_name = id_to_name_map_[handle];
-    name_to_id_map_.erase(segment_name);
-    id_to_name_map_.erase(handle);
+    name_to_id_map_.erase(segment->second->name);
+    open_segments_.erase(segment);
     version_.fetch_add(1, std::memory_order_relaxed);
     return Status::OK();
 }
@@ -115,46 +117,51 @@ Status SegmentManager::getRemoteCached(SegmentDescRef &desc, SegmentID handle) {
     }
     if (!cache.id_to_desc_map.count(handle)) {
         SegmentDescRef desc_ref;
-        auto status = getRemote(desc_ref, handle);
+        auto status = loadRemoteSnapshot(desc_ref, handle, current_version,
+                                         cache.last_refresh);
         if (!status.ok()) return status;
         cache.id_to_desc_map[handle] = desc_ref;
-
-        std::string peer_rpc_addr = desc_ref->rpc_server_addr;
-        std::string local_rpc_addr = getLocal()->rpc_server_addr;
-        if (!peer_rpc_addr.empty() && !local_rpc_addr.empty()) {
-            // Send a subscription request to enable proactive cache
-            // invalidation. This is a best-effort mechanism to reduce stale
-            // cache hits. Errors are logged and ignored; correctness should not
-            // depend on this.
-            ControlClient::subscribeSegmentUpdateAsync(peer_rpc_addr,
-                                                       local_rpc_addr);
-        } else {
-            LOG(ERROR) << "Unexpected empty RPC address, peer: '"
-                       << peer_rpc_addr << "', local: '" << local_rpc_addr
-                       << "'.";
-        }
     }
     desc = cache.id_to_desc_map[handle];
     assert(desc);
     return Status::OK();
 }
 
-Status SegmentManager::getRemote(SegmentDescRef &desc, SegmentID handle) {
-    // Only the id_to_name lookup needs the lock.
-    std::string segment_name;
-    {
-        RWSpinlock::ReadGuard guard(lock_);
-        auto it = id_to_name_map_.find(handle);
-        if (it == id_to_name_map_.end()) {
-            return Status::InvalidArgument("Invalid segment handle" LOC_MARK);
-        }
-        segment_name = it->second;
+std::shared_ptr<SegmentManager::OpenRemoteSegment> SegmentManager::findRemote(
+    SegmentID handle) {
+    RWSpinlock::ReadGuard guard(lock_);
+    auto it = open_segments_.find(handle);
+    return it == open_segments_.end() ? nullptr : it->second;
+}
+
+Status SegmentManager::loadRemoteSnapshot(SegmentDescRef &desc,
+                                          SegmentID handle, uint64_t version,
+                                          uint64_t &last_refresh) {
+    auto segment = findRemote(handle);
+    if (!segment)
+        return Status::InvalidArgument("Invalid segment handle" LOC_MARK);
+    if (segment->name.starts_with(kLocalFileSegmentPrefix))
+        return makeFileRemote(desc, segment->name);
+    std::lock_guard guard(segment->mutex);
+    const auto now = getCurrentTimeInNano();
+    if (!segment->snapshot || segment->version != version ||
+        now - segment->fetched_at >
+            uint64_t{TENT_SEGMENT_DESC_TTL_MS} * 1000000) {
+        SegmentDescRef fetched;
+        CHECK_STATUS(registry_->getSegmentDesc(fetched, segment->name));
+        const auto &peer = fetched->rpc_server_addr;
+        const auto local = getLocal()->rpc_server_addr;
+        if (!peer.empty() && !local.empty())
+            ControlClient::subscribeSegmentUpdateAsync(peer, local);
+        else
+            LOG(ERROR) << "Unexpected empty RPC address, peer: '" << peer
+                       << "', local: '" << local << "'.";
+        segment->snapshot = std::move(fetched);
+        segment->fetched_at = now;
+        segment->version = version;
     }
-    if (segment_name.starts_with(kLocalFileSegmentPrefix)) {
-        CHECK_STATUS(makeFileRemote(desc, segment_name));
-    } else {
-        CHECK_STATUS(registry_->getSegmentDesc(desc, segment_name));
-    }
+    desc = std::make_shared<SegmentDesc>(*segment->snapshot);
+    last_refresh = std::min(last_refresh, segment->fetched_at);
     return Status::OK();
 }
 
@@ -167,6 +174,10 @@ Status SegmentManager::invalidateRemote(SegmentID handle) {
     if (handle == LOCAL_SEGMENT_ID) return Status::OK();
     auto &cache = tl_remote_cache_.get();
     cache.id_to_desc_map.erase(handle);
+    if (auto segment = findRemote(handle)) {
+        std::lock_guard guard(segment->mutex);
+        segment->snapshot.reset();
+    }
     return Status::OK();
 }
 

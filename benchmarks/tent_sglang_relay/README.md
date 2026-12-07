@@ -13,7 +13,7 @@
 
 每次只启动一个 B。`RELAY_PERCENT` 接受 0–100 的整数，`manual` 默认 0。512 KiB 门槛作用于 TENT 参与选路的 READ。地址散列确定候选份额，实际中转字节还取决于地址复用、长度、NVLink 可达性和缓冲池余量。100 表示尝试中转全部合格读。两个 B rank 看到的设备顺序为 `2,3,0,1`，所以两条中转的物理映射分别为 GPU0→GPU2 和 GPU1→GPU3，直连始终投递到对应的 GPU2 或 GPU3。A 的路由始终使用原生配置。
 
-原版 TENT 对照使用独立编译的 `27e01327`、`native` 和 `MC_STORE_TENT_NATIVE_RANGE_READS=0`。`TENT_BUILD`、`TENT_LIBS`、`RELAY_OVERLAY` 分别指定该组的构建目录、动态库和 Python 包覆盖目录。`serve.py` 会校验每个 rank 装入的 `_store`。修复版 `manual` 设为 0 时默认也使用上游 Store 的 scatter 入口。正比例需要可等待中转完成的 native ranged reads，脚本会自动启用；另跑 `MC_STORE_TENT_NATIVE_RANGE_READS=1 RELAY_PERCENT=0` 可单独比较同一 Store 入口下的分流开销。
+原版 TENT 对照使用独立编译的 `27e01327`、`native` 和 `MC_STORE_TENT_NATIVE_RANGE_READS=0`。`TENT_BUILD`、`TENT_LIBS`、`RELAY_OVERLAY` 分别指定该组的构建目录、动态库和 Python 包覆盖目录。`serve.py` 会校验每个 rank 装入的 `_store`。修复版的 `native` 默认也使用上游 Store 的 scatter 入口。B 的 `manual` 从 0% 到 100% 默认统一使用可等待中转完成的 native ranged reads（`MC_STORE_TENT_NATIVE_RANGE_READS=1`），因此改比例只改变分流。要比较同一手动搬运入口下的一卡和两卡，请给 `native-single` 显式设置 `MC_STORE_TENT_NATIVE_RANGE_READS=1`。`MC_STORE_TENT_NATIVE_RANGE_READS=0 RELAY_PERCENT=0` 可单独验证上游 scatter 入口。
 
 比较各组时使用相同的预热页、全新的 B、同一个异步客户端和到达序列，报告成功请求的客户端 TTFT P50/P95/P99、全部到达的完成率及两个 rank 从远端读取的字节。正式计时关闭逐请求日志。在单独的短诊断窗口开启 `RELAY_ROUTE_LOG=1`，用 `evidence.py --route-log` 检查实际准入的路径和字节。
 

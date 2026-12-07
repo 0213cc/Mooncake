@@ -25,6 +25,7 @@
 
 #include <gtest/gtest.h>
 
+#include <array>
 #include <atomic>
 #include <cstdlib>
 #include <string>
@@ -75,6 +76,64 @@ const std::vector<BufferDesc>& buffersOf(const SegmentDescRef& snapshot) {
 }
 
 }  // namespace
+
+TEST(SegmentManagerTest, ConcurrentColdReadersFetchOncePerOpenHandleAndUpdate) {
+    class CountingRegistry : public SegmentRegistry {
+       public:
+        Status getSegmentDesc(SegmentDescRef& desc,
+                              const std::string& name) override {
+            auto generation = ++fetches;
+            if (fail_next.exchange(false))
+                return Status::MetadataError("injected failure");
+            desc = std::make_shared<SegmentDesc>();
+            desc->type = SegmentType::Memory;
+            desc->name = name;
+            desc->machine_id = std::to_string(generation);
+            return Status::OK();
+        }
+        Status putSegmentDesc(SegmentDescRef&) override { return Status::OK(); }
+        Status deleteSegmentDesc(const std::string&) override {
+            return Status::OK();
+        }
+        std::atomic<unsigned> fetches{0};
+        std::atomic<bool> fail_next{false};
+    };
+    auto registry = std::make_unique<CountingRegistry>();
+    auto* counter = registry.get();
+    SegmentManager manager(std::move(registry));
+    SegmentID handle;
+    ASSERT_TRUE(manager.openRemote(handle, "peer").ok());
+    auto read = [&] {
+        SegmentDescRef snapshot;
+        EXPECT_TRUE(manager.getRemoteCached(snapshot, handle).ok());
+        return snapshot;
+    };
+    std::array<SegmentDescRef, 8> snapshots;
+    std::vector<std::thread> readers;
+    for (auto& snapshot : snapshots)
+        readers.emplace_back([&snapshot, &read] { snapshot = read(); });
+    for (auto& reader : readers) reader.join();
+    EXPECT_EQ(counter->fetches.load(), 1u);
+    for (const auto& snapshot : snapshots) {
+        ASSERT_TRUE(snapshot);
+        EXPECT_EQ(snapshot->machine_id, "1");
+    }
+    snapshots.front()->name = "thread-private";
+    EXPECT_EQ(read()->name, "peer");
+    ASSERT_TRUE(manager.invalidateAllCacheForRemote("peer").ok());
+    EXPECT_EQ(read()->machine_id, "2");
+    ASSERT_TRUE(manager.invalidateRemote(handle).ok());
+    counter->fail_next = true;
+    SegmentDescRef failed;
+    EXPECT_FALSE(manager.getRemoteCached(failed, handle).ok());
+    EXPECT_EQ(read()->machine_id, "4");
+    auto closed = handle;
+    ASSERT_TRUE(manager.closeRemote(closed).ok());
+    ASSERT_TRUE(manager.openRemote(handle, "peer").ok());
+    EXPECT_NE(closed, handle);
+    EXPECT_FALSE(manager.getRemoteCached(failed, closed).ok());
+    EXPECT_EQ(read()->machine_id, "5");
+}
 
 TEST(SegmentManagerTest, UpdateLocalPublishesImmutableSnapshots) {
     auto manager = makeManager();
