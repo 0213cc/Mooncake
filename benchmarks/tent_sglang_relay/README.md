@@ -2,6 +2,12 @@
 
 实例 A 在物理 GPU0/1 上预热 KV 页，实例 B 在物理 GPU2/3 上接收重复请求。两个实例均为 TP=2。A 在回放期间保留模型和设备缓存，停止接收推理请求。B 的两个 rank 可以分别借用 GPU0、GPU1 的显存作为 RDMA 落点，随后经 NVLink 把数据送达运行推理的 GPU2、GPU3。中转显存由 B 的 TENT 进程注册和管理。
 
+## 四网卡回放
+
+`four-direct` 将 `mlx5_4/5/6/7` 全部开放给 TENT 原生直连。`four-split` 将常规 RDMA 流量限制在 `mlx5_6/7`，已准入的两条中转路径分别使用 `mlx5_4` 和 `mlx5_5`。推理节点和存储节点分别挂载 32 GiB 和 112 GiB。负载标定、真实读取与调度排队的重叠、十分钟 TTFT 和内容核验见[四网卡直连与空闲 GPU 中转的推理回放](results/four-nic-2026-12-07/README.md)。
+
+使用专用 master 和两端 holder，待 A、B 均就绪后执行 `bash four_nic.sh warm 12`。停止空闲 B，保留预热实例 A，然后分别执行 `bash four_nic.sh replay 12 four-direct 0 direct4`、`bash four_nic.sh replay 12 four-split 25 relay25`、`bash four_nic.sh replay 12 four-split 50 relay50`。各组读取完全相同的输入和到达时间，计时前校验目标显存，正式回放后串行核对 32 个 prompt。
+
 ## 原生直连与手动分流
 
 双网卡原生直连、手动 0% 和 25% 的实测结果见[客户端 TTFT、物理流量和 KV 内容核验](results/manual-2026-12-07/README.md)。

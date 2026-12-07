@@ -12,6 +12,14 @@ from mooncake import _store
 
 def remote_pages(args):
     placements = json.loads(args.placements.read_text())
+    if args.from_warmed_manifest:
+        keys = sorted(
+            key
+            for key, (endpoint, size) in placements.items()
+            if size == 27 * 589824 and endpoint.rsplit(":", 1)[0] == args.storage_host
+        )
+        chosen = random.Random(27183).sample(keys, args.pages)
+        return chosen, {key: placements[key] for key in chosen}
     window = json.loads((args.source / f"{args.label}-window.json").read_text())
     keys = set()
     with (args.source / "reads-B-0.jsonl").open() as stream:
@@ -93,6 +101,7 @@ if __name__ == "__main__":
     parser.add_argument("rank", type=int, choices=(0, 1))
     parser.add_argument("--label", default="route")
     parser.add_argument("--pages", type=int, default=8)
+    parser.add_argument("--from-warmed-manifest", action="store_true")
     args = parser.parse_args()
     set_level = ctypes.CDLL("libglog.so.2")._ZN6google12SetVLOGLevelEPKci
     set_level.argtypes = [ctypes.c_char_p, ctypes.c_int]

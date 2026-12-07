@@ -1,0 +1,12 @@
+{
+  "warmed_pages": 3349,
+  "stable_placements": 3349,
+  "remote_pages": 1734,
+  "page_bytes": [
+    15925248
+  ],
+  "manifest_sha256": "b4d319bbecf6e921543486d2235d211dc721283e53f5f93c0b2648d2fd2535af",
+  "observed_key_sets_identical": true,
+  "replay_keys": 3334,
+  "replay_keys_sha256": "a9c42e6dae3dc9c2470b9a5e482ab922c7e2f4da72e1204936839378d0526994"
+}

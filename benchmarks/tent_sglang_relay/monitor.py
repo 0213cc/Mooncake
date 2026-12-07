@@ -79,5 +79,5 @@ if __name__ == "__main__":
     parser.add_argument("directory", type=Path)
     parser.add_argument("label")
     parser.add_argument("--ports", type=int, nargs=2, required=True)
-    parser.add_argument("--nics", nargs=2, default=["mlx5_6", "mlx5_4"])
+    parser.add_argument("--nics", nargs="+", default=["mlx5_6", "mlx5_4"])
     monitor(parser.parse_args())

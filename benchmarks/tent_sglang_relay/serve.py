@@ -40,14 +40,43 @@ def run_rank(server_args, port_args, gpu_id, tp_rank, *args, **kwargs):
     )
     counts = Counter()
     layer_ms = []
+    manifest = os.environ.get("RELAY_KV_PLACEMENT") if name == "B" else None
+    placement = None
+    timeline = (
+        (directory / f"layers-{tp_rank}.jsonl").open("x", buffering=1)
+        if manifest
+        else None
+    )
     native = _store.MooncakeDistributedStore
     read = native.batch_get_into_multi_buffer_ranges
     end = native.batch_get_session_end
 
     def read_ranges(store, keys, *ranges, **options):
+        nonlocal placement
+        if timeline and placement is None and Path(manifest).is_file():
+            placement = {
+                key: endpoint.rsplit(":", 1)[0] == os.environ["STORAGE_IP"]
+                for key, (endpoint, _) in json.loads(Path(manifest).read_text()).items()
+            }
+        start_ns = time.time_ns() if timeline else None
         start = time.monotonic_ns()
         results = read(store, keys, *ranges, **options)
         layer_ms.append((time.monotonic_ns() - start) / 1e6)
+        if timeline and placement is not None:
+            end_ns = time.time_ns()
+            remote = sum(
+                size
+                for key, size in zip(keys, results, strict=True)
+                if size > 0 and placement.get(key)
+            )
+            missing = Counter()
+            for key, size in zip(keys, results, strict=True):
+                if size > 0 and key not in placement:
+                    missing[key] += size
+            record = [start_ns, end_ns, remote, sum(missing.values())]
+            if missing:
+                record.append(missing)
+            print(json.dumps(record), file=timeline)
         for key, size in zip(keys, results, strict=True):
             if size > 0:
                 counts[key] += size

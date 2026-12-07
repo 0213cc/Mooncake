@@ -1,0 +1,78 @@
+{
+  "inference_dram": {
+    "bytes": 34359738368,
+    "protocol": "rdma",
+    "status": "OK"
+  },
+  "storage_dram": {
+    "bytes": 120259084288,
+    "protocol": "rdma",
+    "status": "OK"
+  },
+  "gpu_models": [
+    "NVIDIA H100 80GB HBM3",
+    "NVIDIA H100 80GB HBM3",
+    "NVIDIA H100 80GB HBM3",
+    "NVIDIA H100 80GB HBM3"
+  ],
+  "nic_rate": {
+    "mlx5_4": "400 Gb/sec (4X NDR)",
+    "mlx5_5": "400 Gb/sec (4X NDR)",
+    "mlx5_6": "400 Gb/sec (4X NDR)",
+    "mlx5_7": "400 Gb/sec (4X NDR)"
+  },
+  "nvidia_topology": [
+    "GPU0\tGPU1\tGPU2\tGPU3\tNIC0\tNIC1\tNIC2\tNIC3\tNIC4\tNIC5\tNIC6\tNIC7\tNIC8\tNIC9\tNIC10\tCPU Affinity\tNUMA Affinity\tGPU NUMA ID",
+    "GPU0\t X \tNV18\tNV18\tNV18\tSYS\tSYS\tSYS\tSYS\tPXB\tPXB\tNODE\tNODE\tSYS\tSYS\tNODE\t48-95,144-191\t1\t\tN/A",
+    "GPU1\tNV18\t X \tNV18\tNV18\tSYS\tSYS\tSYS\tSYS\tPXB\tPXB\tNODE\tNODE\tSYS\tSYS\tNODE\t48-95,144-191\t1\t\tN/A",
+    "GPU2\tNV18\tNV18\t X \tNV18\tSYS\tSYS\tSYS\tSYS\tNODE\tNODE\tPXB\tPXB\tSYS\tSYS\tNODE\t48-95,144-191\t1\t\tN/A",
+    "GPU3\tNV18\tNV18\tNV18\t X \tSYS\tSYS\tSYS\tSYS\tNODE\tNODE\tPXB\tPXB\tSYS\tSYS\tNODE\t48-95,144-191\t1\t\tN/A",
+    "NIC0\tSYS\tSYS\tSYS\tSYS\t X \tPXB\tNODE\tNODE\tSYS\tSYS\tSYS\tSYS\tNODE\tNODE\tSYS\t\t\t\t",
+    "NIC1\tSYS\tSYS\tSYS\tSYS\tPXB\t X \tNODE\tNODE\tSYS\tSYS\tSYS\tSYS\tNODE\tNODE\tSYS\t\t\t\t",
+    "NIC2\tSYS\tSYS\tSYS\tSYS\tNODE\tNODE\t X \tPXB\tSYS\tSYS\tSYS\tSYS\tNODE\tNODE\tSYS\t\t\t\t",
+    "NIC3\tSYS\tSYS\tSYS\tSYS\tNODE\tNODE\tPXB\t X \tSYS\tSYS\tSYS\tSYS\tNODE\tNODE\tSYS\t\t\t\t",
+    "NIC4\tPXB\tPXB\tNODE\tNODE\tSYS\tSYS\tSYS\tSYS\t X \tPXB\tNODE\tNODE\tSYS\tSYS\tNODE\t\t\t\t",
+    "NIC5\tPXB\tPXB\tNODE\tNODE\tSYS\tSYS\tSYS\tSYS\tPXB\t X \tNODE\tNODE\tSYS\tSYS\tNODE\t\t\t\t",
+    "NIC6\tNODE\tNODE\tPXB\tPXB\tSYS\tSYS\tSYS\tSYS\tNODE\tNODE\t X \tPXB\tSYS\tSYS\tNODE\t\t\t\t",
+    "NIC7\tNODE\tNODE\tPXB\tPXB\tSYS\tSYS\tSYS\tSYS\tNODE\tNODE\tPXB\t X \tSYS\tSYS\tNODE\t\t\t\t",
+    "NIC8\tSYS\tSYS\tSYS\tSYS\tNODE\tNODE\tNODE\tNODE\tSYS\tSYS\tSYS\tSYS\t X \tPIX\tSYS\t\t\t\t",
+    "NIC9\tSYS\tSYS\tSYS\tSYS\tNODE\tNODE\tNODE\tNODE\tSYS\tSYS\tSYS\tSYS\tPIX\t X \tSYS\t\t\t\t",
+    "NIC10\tNODE\tNODE\tNODE\tNODE\tSYS\tSYS\tSYS\tSYS\tNODE\tNODE\tNODE\tNODE\tSYS\tSYS\t X \t\t\t\t",
+    "",
+    "Legend:",
+    "",
+    "  X    = Self",
+    "  SYS  = Connection traversing PCIe as well as the SMP interconnect between NUMA nodes (e.g., QPI/UPI)",
+    "  NODE = Connection traversing PCIe as well as the interconnect between PCIe Host Bridges within a NUMA node",
+    "  PHB  = Connection traversing PCIe as well as a PCIe Host Bridge (typically the CPU)",
+    "  PXB  = Connection traversing multiple PCIe bridges (without traversing the PCIe Host Bridge)",
+    "  PIX  = Connection traversing at most a single PCIe bridge",
+    "  NV#  = Connection traversing a bonded set of # NVLinks",
+    "",
+    "NIC Legend:",
+    "",
+    "  NIC0: mlx5_0",
+    "  NIC1: mlx5_1",
+    "  NIC2: mlx5_2",
+    "  NIC3: mlx5_3",
+    "  NIC4: mlx5_4",
+    "  NIC5: mlx5_5",
+    "  NIC6: mlx5_6",
+    "  NIC7: mlx5_7",
+    "  NIC8: mlx5_14",
+    "  NIC9: mlx5_15",
+    "  NIC10: mlx5_bond_0"
+  ],
+  "model": "DeepSeek-V2-Lite-Chat",
+  "sglang_snapshot": "SGLang_611a703",
+  "scheduler_sha256": "658616840e161e3f6624e5adc957be855fd1bc8b7dea942970d5f1a9d9d50538",
+  "binding_sha256": "2bbb6af4457445d402ad66e544efd2d9f63c93f80a03dc9d1ed64ad4ca1926f5",
+  "trace_sha256": "b8cbb061a85206d729d91cdc2981f43c9e0d99209dce588d3af5f7934408b9df",
+  "selected_rps": 12,
+  "relay_percent": [
+    25,
+    50
+  ],
+  "warm_seconds": 600,
+  "replay_seconds": 600
+}

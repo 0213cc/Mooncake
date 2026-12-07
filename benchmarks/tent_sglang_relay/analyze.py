@@ -145,7 +145,12 @@ def summarize_monitor(records, allowed):
     return dict(
         samples=len(samples),
         any_rail_active_intervals=sum(count > 0 for count in active_nics),
-        both_rails_active_intervals=sum(count == 2 for count in active_nics),
+        all_rails_active_intervals=sum(count == len(counters) for count in active_nics),
+        **(
+            {"both_rails_active_intervals": sum(count == 2 for count in active_nics)}
+            if len(counters) == 2
+            else {}
+        ),
         unknown_pids=unknown,
         gpus_seen=len(gpus),
         nic=counters,

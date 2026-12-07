@@ -7,11 +7,89 @@ from importlib.util import find_spec
 
 from analyze import schedule, summarize_requests
 from audit_routes import admissions_by_layer
+from capacity import overlap, queue_intervals
 from engine_config import configuration
-from replay import arrivals, outcome, run_async
+from replay import Stream, arrivals, outcome, run_async
 
 
 class CrossInstanceTest(unittest.TestCase):
+    def test_four_rail_fallback_uses_direct_devices(self):
+        for rank in (0, 1):
+            native = configuration("host", "B", rank, "four-direct", 0)
+            self.assertEqual(
+                native["topology"]["rdma_whitelist"],
+                [f"mlx5_{index}" for index in (4, 5, 6, 7)],
+            )
+            self.assertNotIn("policy", native)
+            for percent in (0, 25, 50, 100):
+                split = configuration("host", "B", rank, "four-split", percent)
+                self.assertEqual(split["topology"], native["topology"])
+                selected = split["policy"]
+                self.assertEqual(
+                    selected[-1],
+                    dict(
+                        name="memory_default",
+                        segment_type="memory",
+                        devices=["mlx5_6", "mlx5_7"],
+                    ),
+                )
+                if percent:
+                    self.assertEqual(selected[0]["devices"], selected[-1]["devices"])
+                    self.assertEqual(
+                        selected[0]["gpu_read_relay"],
+                        dict(
+                            via=rank + 2, destination=rank, ingress_nic=f"mlx5_{rank+4}"
+                        ),
+                    )
+                    self.assertEqual(selected[0]["remote_read_percent"], percent)
+                else:
+                    self.assertEqual(len(selected), 1)
+
+    def test_remote_read_queue_overlap(self):
+        rows = [
+            dict(
+                forward_entry_s=end,
+                queue_s=duration,
+                retractions=0,
+                send_ns=0,
+                end_ns=10**10,
+            )
+            for end, duration in [(3, 2), (4, 1.5), (7, 1)]
+        ]
+        intervals = queue_intervals(rows)
+        self.assertEqual(intervals, [(10**9, 4 * 10**9), (6 * 10**9, 7 * 10**9)])
+        counts = overlap(
+            [(10, 40), (60, 70)],
+            [(0, 11, 1, 0), (12, 30, 2, 0), (35, 61, 4, 0), (71, 80, 8, 3)],
+        )
+        self.assertEqual(
+            (
+                counts["fully_overlapping_bytes"],
+                counts["bytes_completing_while_queued"],
+                counts["possibly_overlapping_bytes"],
+                counts["remote_bytes"],
+            ),
+            (2, 7, 7, 15),
+        )
+        self.assertEqual(counts["unknown_bytes"], 3)
+        self.assertEqual(counts["calls_overlapping_queue"], 3)
+        self.assertEqual(counts["calls_completing_while_queued"], 3)
+        spanning = overlap([(10, 40)], [(0, 50, 8, 0), (20, 30, 0, 0)])
+        self.assertEqual(spanning["calls_overlapping_queue"], 1)
+        self.assertEqual(spanning["calls_completing_while_queued"], 0)
+
+    def test_stream_hashes_all_token_ids(self):
+        for chunks in (([10], [10, 11]), ([10], [11])):
+            stream = Stream({}, time.monotonic())
+            for count, ids in enumerate(chunks, start=1):
+                stream.consume(
+                    b"data: "
+                    + json.dumps(
+                        dict(output_ids=ids, meta_info={"completion_tokens": count})
+                    ).encode()
+                )
+            self.assertEqual(stream.output_ids, [10, 11])
+
     def test_diagnostic_layer_boundaries(self):
         events = [(1, "local"), (2, "remote"), (3, None), (4, "remote"), (5, None)]
         self.assertEqual(admissions_by_layer(events, 2), (1, 1))

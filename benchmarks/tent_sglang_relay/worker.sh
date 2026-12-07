@@ -19,6 +19,7 @@ else
 fi
 export NCCL_IB_HCA=mlx5_6,mlx5_4
 case $arm in
+    four-direct|four-split) export NCCL_IB_HCA=mlx5_4,mlx5_5,mlx5_6,mlx5_7; default_percent=0; default_range_reads=1 ;;
     single|dual|relay) default_percent=25; default_range_reads=1 ;;
     *) default_percent=0; default_range_reads=0 ;;
 esac
@@ -27,7 +28,7 @@ for rank in 0 1; do
     python3 "$RELAY_ROOT/engine_config.py" "$INFERENCE_IP" "$RELAY_INSTANCE" "$rank" "$arm" "$RELAY_PERCENT" > "$RELAY_RUN/$RELAY_INSTANCE-$rank.json"
 done
 export MC_TENT_CONF="$RELAY_RUN/$RELAY_INSTANCE-0.json"
-if [[ $arm == manual && $RELAY_INSTANCE == B ]]; then
+if [[ ( $arm == manual || $arm == four-split ) && $RELAY_INSTANCE == B ]]; then
     default_range_reads=1
     if ((10#$RELAY_PERCENT > 0)) && [[ ${MC_STORE_TENT_NATIVE_RANGE_READS:-1} != 1 ]]; then
         echo 'Manual relay needs MC_STORE_TENT_NATIVE_RANGE_READS=1 on B' >&2

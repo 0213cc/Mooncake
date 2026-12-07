@@ -49,6 +49,7 @@ class Stream:
         self.first = None
         self.last = None
         self.count = 0
+        self.output_ids = []
         self.frame = {}
         self.done = False
 
@@ -64,6 +65,15 @@ class Stream:
             raise ValueError(str(self.frame["error"]))
         count = self.frame["meta_info"].get("completion_tokens", 0)
         if count > self.count:
+            tokens = self.frame.get("output_ids")
+            if not isinstance(tokens, list):
+                raise ValueError("Missing streamed token IDs")
+            if len(tokens) == count and tokens[: self.count] == self.output_ids:
+                self.output_ids = tokens.copy()
+            elif len(tokens) == count - self.count:
+                self.output_ids.extend(tokens)
+            else:
+                raise ValueError("Inconsistent streamed token IDs")
             self.last = time.monotonic()
             if self.first is None:
                 self.first = self.last
@@ -91,11 +101,11 @@ class Stream:
             cached_tokens=final.get("cached_tokens", 0),
             cache=final.get("cached_tokens_details"),
             queue_s=final.get("queue_time"),
+            forward_entry_s=final.get("forward_entry_time"),
+            retractions=final.get("num_retractions"),
             prompt_tokens=final["prompt_tokens"],
             finish=final["finish_reason"],
-            output_sha=hashlib.sha256(
-                json.dumps(self.frame.get("output_ids")).encode()
-            ).hexdigest(),
+            output_sha=hashlib.sha256(json.dumps(self.output_ids).encode()).hexdigest(),
         )
 
 
@@ -160,7 +170,11 @@ def arrivals(samples, phase, seconds, rate, trace_offset=0):
 
 def jobs(args, samples, instance):
     for cycle, index, offset, length, digest, payload in arrivals(
-        samples, args.phase, args.seconds, args.rate, args.trace_offset
+        samples,
+        "repeat" if args.matched_arrivals else args.phase,
+        args.seconds,
+        args.rate,
+        args.trace_offset,
     ):
         rid = f"{args.label}-{cycle}-{index}"
         body = json.dumps(dict(payload, rid=rid), separators=(",", ":")).encode()
@@ -174,6 +188,25 @@ def jobs(args, samples, instance):
             rid=rid,
         )
         yield offset, length, body, metadata
+
+
+def serial_check(samples, port, directory, count):
+    if not 1 <= count <= len(samples):
+        raise ValueError("Invalid number of serial checks")
+    with (directory / "serial.jsonl").open("x", buffering=1) as output:
+        for number in range(count):
+            index, _, length, digest, payload = samples[number * len(samples) // count]
+            metadata = dict(index=index, input_sha=digest, instance="B")
+            row = generate(
+                port,
+                json.dumps(dict(payload, rid=f"serial-{index}")).encode(),
+                length,
+                time.monotonic(),
+                metadata,
+            )
+            if "error" in row:
+                raise ValueError(row["error"])
+            print(json.dumps(row), file=output)
 
 
 async def run_async(port, schedule, origin, output):
@@ -239,6 +272,10 @@ def run(args):
         )
     instance = "A" if args.phase == "seed" else "B"
     port = args.ports[0 if instance == "A" else 1]
+    if args.serial_check:
+        if instance != "B":
+            raise ValueError("Serial checks run on the receiver")
+        return serial_check(samples, port, args.directory, args.serial_check)
     if args.async_client:
         __import__("aiohttp")
     lock = Lock()
@@ -300,5 +337,7 @@ if __name__ == "__main__":
     parser.add_argument("--seconds", type=float, default=600)
     parser.add_argument("--workers", type=int, default=192)
     parser.add_argument("--async-client", action="store_true")
+    parser.add_argument("--matched-arrivals", action="store_true")
+    parser.add_argument("--serial-check", type=int, default=0)
     parser.add_argument("--trace-offset", type=float, default=0)
     run(parser.parse_args())

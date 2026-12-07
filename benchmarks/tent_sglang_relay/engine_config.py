@@ -3,7 +3,8 @@ import json
 
 
 LEGACY_ARMS = ("single", "dual", "relay")
-ARMS = ("native", "native-single", "manual", *LEGACY_ARMS)
+FOUR_NIC_ARMS = ("four-direct", "four-split")
+ARMS = ("native", "native-single", "manual", *FOUR_NIC_ARMS, *LEGACY_ARMS)
 
 
 def configuration(host, instance, rank, arm, percent):
@@ -38,6 +39,33 @@ def configuration(host, instance, rank, arm, percent):
     elif policies:
         policies.append({"name": "memory_default", "segment_type": "memory"})
     nics = [primary] if arm == "native-single" and not sender else [primary, candidate]
+    if arm in FOUR_NIC_ARMS:
+        direct = ["mlx5_6", "mlx5_7"]
+        donor = ["mlx5_4", "mlx5_5"]
+        nics = donor + direct
+        if arm == "four-split" and not sender:
+            remote_read = dict(
+                segment_type="memory",
+                same_machine=False,
+                local_memory="cuda",
+                remote_memory="cpu",
+                devices=direct,
+            )
+            if percent:
+                policies.append(
+                    dict(
+                        remote_read,
+                        name="donor-ingress",
+                        remote_read_percent=percent,
+                        min_size=512 << 10,
+                        gpu_read_relay=dict(
+                            destination=rank, via=rank + 2, ingress_nic=donor[rank]
+                        ),
+                    )
+                )
+            policies.append(
+                dict(name="memory_default", segment_type="memory", devices=direct)
+            )
     return {
         "metadata_type": "p2p",
         "rpc_server_hostname": host,

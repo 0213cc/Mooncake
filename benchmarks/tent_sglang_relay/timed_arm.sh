@@ -7,7 +7,11 @@ rate=$3
 seconds=$4
 cd "$directory"
 [[ ! -e $label.jsonl && ! -e $label.stop ]]
-python3 "$RELAY_ROOT/monitor.py" . "$label" --ports "$PORT_A" "$PORT_B" >"$label-monitor.log" 2>&1 &
+nic_options=()
+if [[ ${FOUR_NIC_RUN:-0} == 1 ]]; then
+    nic_options=(--nics mlx5_4 mlx5_5 mlx5_6 mlx5_7)
+fi
+python3 "$RELAY_ROOT/monitor.py" . "$label" --ports "$PORT_A" "$PORT_B" "${nic_options[@]}" >"$label-monitor.log" 2>&1 &
 monitor_pid=$!
 finish_monitor() {
     touch "$label.stop"
@@ -20,7 +24,7 @@ until [[ -s $label-monitor.jsonl ]]; do
 done
 client=python3
 options=()
-if [[ $label == mid || $label == high || $label == pressure || $label == trace ]]; then
+if [[ ${FOUR_NIC_RUN:-0} == 1 || $label == mid || $label == high || $label == pressure || $label == trace ]]; then
     client="$SGLANG_ENV/bin/python"
     options=(--async-client)
 fi

@@ -104,6 +104,10 @@ def collect(args):
         else None,
         unique_keys=len(keys),
         unseeded_keys=len(keys - seeded_keys),
+        late_remote={
+            key: placements[key][0].rsplit(":", 1)[0] == args.remote_ip
+            for key in keys - seeded_keys
+        },
     )
 
 
