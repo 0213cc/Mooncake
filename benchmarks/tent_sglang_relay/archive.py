@@ -27,7 +27,7 @@ def shards(source, destination, name):
             index += 1
 
 
-def archive(root, directory, label, destination):
+def archive(root, directory, label, destination, donor_run="seed"):
     source = root / directory
     destination.mkdir(parents=True, exist_ok=False)
     evidence = json.loads((source / f"{label}-evidence.json").read_text())
@@ -46,7 +46,11 @@ def archive(root, directory, label, destination):
     if side == "B":
         groups = [
             int((root / pid).read_text())
-            for pid in ("seed/A.pid", f"{directory}/B.pid", "holder/segment.pid")
+            for pid in (
+                f"{donor_run}/A.pid",
+                f"{directory}/B.pid",
+                "holder/segment.pid",
+            )
         ]
         save(destination / "groups.json", groups)
         shards(source / f"{label}-monitor.jsonl", destination, "monitor")
@@ -58,5 +62,6 @@ if __name__ == "__main__":
     parser.add_argument("directory")
     parser.add_argument("label")
     parser.add_argument("destination", type=Path)
+    parser.add_argument("--donor-run", default="seed")
     args = parser.parse_args()
-    archive(args.root, args.directory, args.label, args.destination)
+    archive(args.root, args.directory, args.label, args.destination, args.donor_run)

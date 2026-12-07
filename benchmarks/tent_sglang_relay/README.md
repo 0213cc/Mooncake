@@ -4,6 +4,8 @@
 
 ## 原生直连与手动分流
 
+双网卡原生直连、手动 0% 和 25% 的实测结果见[客户端 TTFT、物理流量和 KV 内容核验](results/manual-2026-12-07/README.md)。
+
 | B 启动方式 | 直连选择 | 中转选择 |
 | --- | --- | --- |
 | `bash receiver.sh start one native-single` | TENT 原生选择，仅向 B 开放 `mlx5_6` | 关闭 |
