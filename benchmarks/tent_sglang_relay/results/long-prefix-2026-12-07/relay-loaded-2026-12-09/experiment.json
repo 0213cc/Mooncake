@@ -1,0 +1,24 @@
+{
+  "date": "2026-12-09",
+  "rate_req_s": 12,
+  "batch_size": 2,
+  "offered_seconds": 600,
+  "rounds": 3,
+  "paths": {
+    "direct4": {"arm": "four-direct", "relay_percent": 0},
+    "relay25": {"arm": "four-split", "relay_percent": 25},
+    "relay50": {"arm": "four-split", "relay_percent": 50}
+  },
+  "states": ["idle", "loaded"],
+  "inference_ip": "10.233.111.94",
+  "storage_ip": "10.233.114.196",
+  "master_rpc": "44771",
+  "master_admin": "44772",
+  "port_a": "44781",
+  "port_b": "44782",
+  "store_sha256": "2bbb6af4457445d402ad66e544efd2d9f63c93f80a03dc9d1ed64ad4ca1926f5",
+  "master_binary": "/tmp/0213cc-tent-relay.gdH2S4/build/mooncake-store/src/mooncake_master",
+  "background_client": "relay_load.py pairs --instance A --rate 12",
+  "receiver_client": "relay_load.py pairs --instance B --rate 12",
+  "monitor": "monitor.py with perfquery and four mlx5 ports"
+}

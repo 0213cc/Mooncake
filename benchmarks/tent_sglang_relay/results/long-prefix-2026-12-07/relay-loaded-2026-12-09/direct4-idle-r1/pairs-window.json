@@ -1,0 +1,27 @@
+{
+  "phase": "pairs-load",
+  "instance": "B",
+  "start_ns": 1796813976871403486,
+  "end_ns": 1796814576998091654,
+  "offered_s": 600.0,
+  "rate": 12.0,
+  "rate_req_s": 12.0,
+  "batch_size": 2,
+  "batch_rate_s": 6.0,
+  "batches_expected": 3600,
+  "requests_expected": 7200,
+  "requests_completed": 7200,
+  "batch_errors": 0,
+  "requests_errors": 0,
+  "pair_groups": 54,
+  "rounds": 3,
+  "workers": 64,
+  "flush_each_batch": true,
+  "drain_s": 0.126688168,
+  "flush": {
+    "p50_ms": 4.7509633004665375,
+    "max_ms": 935.6980510056019,
+    "dispatch_lag_p50_ms": 8.368123322725296,
+    "dispatch_lag_max_ms": 946.2225399911404
+  }
+}

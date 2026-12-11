@@ -1,0 +1,182 @@
+[
+  {
+    "trace_row": 11,
+    "pages": 22,
+    "target": 8
+  },
+  {
+    "trace_row": 11,
+    "pages": 42,
+    "target": 16
+  },
+  {
+    "trace_row": 11,
+    "pages": 57,
+    "target": 24
+  },
+  {
+    "trace_row": 25,
+    "pages": 10,
+    "target": 8
+  },
+  {
+    "trace_row": 25,
+    "pages": 26,
+    "target": 16
+  },
+  {
+    "trace_row": 25,
+    "pages": 46,
+    "target": 24
+  },
+  {
+    "trace_row": 50,
+    "pages": 12,
+    "target": 8
+  },
+  {
+    "trace_row": 50,
+    "pages": 27,
+    "target": 16
+  },
+  {
+    "trace_row": 50,
+    "pages": 43,
+    "target": 24
+  },
+  {
+    "trace_row": 75,
+    "pages": 15,
+    "target": 8
+  },
+  {
+    "trace_row": 75,
+    "pages": 37,
+    "target": 16
+  },
+  {
+    "trace_row": 75,
+    "pages": 49,
+    "target": 24
+  },
+  {
+    "trace_row": 78,
+    "pages": 15,
+    "target": 8
+  },
+  {
+    "trace_row": 78,
+    "pages": 28,
+    "target": 16
+  },
+  {
+    "trace_row": 78,
+    "pages": 44,
+    "target": 24
+  },
+  {
+    "trace_row": 87,
+    "pages": 14,
+    "target": 8
+  },
+  {
+    "trace_row": 87,
+    "pages": 28,
+    "target": 16
+  },
+  {
+    "trace_row": 87,
+    "pages": 44,
+    "target": 24
+  },
+  {
+    "trace_row": 90,
+    "pages": 16,
+    "target": 8
+  },
+  {
+    "trace_row": 90,
+    "pages": 33,
+    "target": 16
+  },
+  {
+    "trace_row": 90,
+    "pages": 53,
+    "target": 24
+  },
+  {
+    "trace_row": 95,
+    "pages": 18,
+    "target": 8
+  },
+  {
+    "trace_row": 95,
+    "pages": 33,
+    "target": 16
+  },
+  {
+    "trace_row": 95,
+    "pages": 49,
+    "target": 24
+  },
+  {
+    "trace_row": 119,
+    "pages": 13,
+    "target": 8
+  },
+  {
+    "trace_row": 119,
+    "pages": 28,
+    "target": 16
+  },
+  {
+    "trace_row": 119,
+    "pages": 45,
+    "target": 24
+  },
+  {
+    "trace_row": 123,
+    "pages": 14,
+    "target": 8
+  },
+  {
+    "trace_row": 123,
+    "pages": 36,
+    "target": 16
+  },
+  {
+    "trace_row": 123,
+    "pages": 53,
+    "target": 24
+  },
+  {
+    "trace_row": 134,
+    "pages": 19,
+    "target": 8
+  },
+  {
+    "trace_row": 134,
+    "pages": 36,
+    "target": 16
+  },
+  {
+    "trace_row": 134,
+    "pages": 53,
+    "target": 24
+  },
+  {
+    "trace_row": 143,
+    "pages": 18,
+    "target": 8
+  },
+  {
+    "trace_row": 143,
+    "pages": 30,
+    "target": 16
+  },
+  {
+    "trace_row": 143,
+    "pages": 46,
+    "target": 24
+  }
+]

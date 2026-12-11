@@ -1,0 +1,7 @@
+source /tmp/sgl-four-nic.DjOEdvLn/settings
+export RELAY_ROOT=/tmp/sgl-relay-load-20261209
+export MASTER_PORT=44771 MASTER_ADMIN=http://127.0.0.1:44772 PORT_A=44781 PORT_B=44782
+export FOUR_NIC_RUN=1 RELAY_KV_PLACEMENT=/tmp/sgl-relay-load-20261209/holder/warmed-placement.json
+export RELAY_OVERLAY=/tmp/sgl-relay-load-20261209/overlay
+export MASTER_BIN=/tmp/gdr2_mooncake_pkg/mooncake/mooncake_master
+export MASTER_LIBS=/tmp/gdr2_mooncake_pkg/mooncake_transfer_engine.libs:/team/mjq/rdma_runtime_jammy/lib

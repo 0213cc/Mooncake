@@ -1,0 +1,31 @@
+{
+  "date": "2026-12-10",
+  "repeat": "r2",
+  "rate_req_s": 12,
+  "batch_size": 2,
+  "offered_seconds": 600,
+  "rounds": 3,
+  "paths": {
+    "direct4": {"arm": "four-direct", "relay_percent": 0},
+    "relay25": {"arm": "four-split", "relay_percent": 25},
+    "relay50": {"arm": "four-split", "relay_percent": 50}
+  },
+  "states": ["idle", "loaded"],
+  "window_order": [
+    "relay50-loaded-r2",
+    "relay25-loaded-r2",
+    "direct4-loaded-r2",
+    "relay50-idle-r2",
+    "relay25-idle-r2",
+    "direct4-idle-r2"
+  ],
+  "inference_ip": "10.233.111.94",
+  "storage_ip": "10.233.114.196",
+  "master_rpc": "44771",
+  "master_admin": "44772",
+  "port_a": "44781",
+  "port_b": "44782",
+  "background_client": "relay_load.py pairs --instance A --rate 12",
+  "receiver_client": "relay_load.py pairs --instance B --rate 12",
+  "monitor": "monitor.py with perfquery and four mlx5 ports"
+}

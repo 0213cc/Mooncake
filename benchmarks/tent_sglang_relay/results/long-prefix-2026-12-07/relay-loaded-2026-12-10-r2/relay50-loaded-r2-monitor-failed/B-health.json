@@ -1,0 +1,195 @@
+# HELP sglang:process_cpu_seconds_total Total CPU time consumed by this process (user + system)
+# TYPE sglang:process_cpu_seconds_total counter
+sglang:process_cpu_seconds_total{component="tokenizer"} 0.11999999999999966
+sglang:process_cpu_seconds_total{component="detokenizer"} 0.010000000000001563
+# HELP sglang:http_requests_total Total number of HTTP requests by endpoint and method
+# TYPE sglang:http_requests_total counter
+sglang:http_requests_total{endpoint="/metrics",method="GET"} 1.0
+# HELP sglang:prefill_effective_tokens_total Effective prefill tokens with retracted-request re-counts excluded, updated on each log interval. mode: device_hit, host_hit, storage_hit, input. Windowed prefix cache hit rate = rate(sum of *_hit) / rate(sum of all modes); per-tier rate uses a single *_hit mode in the numerator.
+# TYPE sglang:prefill_effective_tokens_total counter
+sglang:prefill_effective_tokens_total{engine_type="unified",mode="input",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="0"} 0.0
+sglang:prefill_effective_tokens_total{engine_type="unified",mode="device_hit",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="0"} 0.0
+sglang:prefill_effective_tokens_total{engine_type="unified",mode="host_hit",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="0"} 0.0
+sglang:prefill_effective_tokens_total{engine_type="unified",mode="storage_hit",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="0"} 0.0
+sglang:prefill_effective_tokens_total{engine_type="unified",mode="input",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="1"} 0.0
+sglang:prefill_effective_tokens_total{engine_type="unified",mode="device_hit",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="1"} 0.0
+sglang:prefill_effective_tokens_total{engine_type="unified",mode="host_hit",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="1"} 0.0
+sglang:prefill_effective_tokens_total{engine_type="unified",mode="storage_hit",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="1"} 0.0
+# HELP sglang:scheduler_idle_seconds_total Total wall time while the scheduler has no runnable or queued work.
+# TYPE sglang:scheduler_idle_seconds_total counter
+sglang:scheduler_idle_seconds_total{engine_type="unified",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="0"} 1.00005286
+sglang:scheduler_idle_seconds_total{engine_type="unified",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="1"} 1.000151004
+# HELP sglang:scheduler_process_cpu_seconds_total Total CPU time consumed by the scheduler process across all threads.
+# TYPE sglang:scheduler_process_cpu_seconds_total counter
+sglang:scheduler_process_cpu_seconds_total{engine_type="unified",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="0"} 1.007349071
+sglang:scheduler_process_cpu_seconds_total{engine_type="unified",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="1"} 0.715967825
+# HELP sglang:scheduler_stage_seconds_total Total scheduler-loop wall time exclusively attributed to each stage. forward_overlap (full, partial, none): full=both endpoints active, partial=one, none=no observed overlap (including unavailable timing). Not exact overlapped/exposed seconds.
+# TYPE sglang:scheduler_stage_seconds_total counter
+sglang:scheduler_stage_seconds_total{category="other",engine_type="unified",forward_overlap="none",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="0"} 0.048226556
+sglang:scheduler_stage_seconds_total{category="recv_requests",engine_type="unified",forward_overlap="none",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="0"} 0.306619933
+sglang:scheduler_stage_seconds_total{category="process_input_requests",engine_type="unified",forward_overlap="none",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="0"} 0.011650054
+sglang:scheduler_stage_seconds_total{category="get_next_batch_to_run",engine_type="unified",forward_overlap="none",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="0"} 0.378558767
+sglang:scheduler_stage_seconds_total{category="process_queue",engine_type="unified",forward_overlap="none",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="0"} 0.0
+sglang:scheduler_stage_seconds_total{category="run_batch",engine_type="unified",forward_overlap="none",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="0"} 0.0
+sglang:scheduler_stage_seconds_total{category="process_batch_result",engine_type="unified",forward_overlap="none",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="0"} 0.0
+sglang:scheduler_stage_seconds_total{category="sanity_check_cache",engine_type="unified",forward_overlap="none",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="0"} 0.059893082
+sglang:scheduler_stage_seconds_total{category="idle",engine_type="unified",forward_overlap="none",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="0"} 0.195104468
+sglang:scheduler_stage_seconds_total{category="other",engine_type="unified",forward_overlap="none",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="1"} 0.029934364
+sglang:scheduler_stage_seconds_total{category="recv_requests",engine_type="unified",forward_overlap="none",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="1"} 0.523306281
+sglang:scheduler_stage_seconds_total{category="process_input_requests",engine_type="unified",forward_overlap="none",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="1"} 0.008794398
+sglang:scheduler_stage_seconds_total{category="get_next_batch_to_run",engine_type="unified",forward_overlap="none",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="1"} 0.349171423
+sglang:scheduler_stage_seconds_total{category="process_queue",engine_type="unified",forward_overlap="none",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="1"} 0.0
+sglang:scheduler_stage_seconds_total{category="run_batch",engine_type="unified",forward_overlap="none",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="1"} 0.0
+sglang:scheduler_stage_seconds_total{category="process_batch_result",engine_type="unified",forward_overlap="none",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="1"} 0.0
+sglang:scheduler_stage_seconds_total{category="sanity_check_cache",engine_type="unified",forward_overlap="none",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="1"} 0.050489425
+sglang:scheduler_stage_seconds_total{category="idle",engine_type="unified",forward_overlap="none",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="1"} 0.038455113
+# HELP sglang:dp_attention_tokens_total Tokens of MLP-sync steps on this DP rank. kind=scheduled: tokens this rank ran; kind=imbalance: tokens the busiest rank ran beyond this rank, i.e. capacity lost to DP imbalance on this rank. On speculative-decode steps the unit is batch rows (requests).
+# TYPE sglang:dp_attention_tokens_total counter
+sglang:dp_attention_tokens_total{engine_type="unified",kind="scheduled",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="0"} 0.0
+sglang:dp_attention_tokens_total{engine_type="unified",kind="imbalance",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="0"} 0.0
+sglang:dp_attention_tokens_total{engine_type="unified",kind="scheduled",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="1"} 0.0
+sglang:dp_attention_tokens_total{engine_type="unified",kind="imbalance",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="1"} 0.0
+# HELP sglang:dp_attention_steps_total MLP-sync steps on this DP rank. rank_state=idle: this rank had no tokens and only ran to keep the DP collectives in lockstep.
+# TYPE sglang:dp_attention_steps_total counter
+sglang:dp_attention_steps_total{engine_type="unified",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",rank_state="active",tp_rank="0"} 0.0
+sglang:dp_attention_steps_total{engine_type="unified",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",rank_state="idle",tp_rank="0"} 0.0
+sglang:dp_attention_steps_total{engine_type="unified",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",rank_state="active",tp_rank="1"} 0.0
+sglang:dp_attention_steps_total{engine_type="unified",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",rank_state="idle",tp_rank="1"} 0.0
+# HELP sglang:dp_attention_pairs_total Causal (query, key) pairs attended by MLP-sync steps on this DP rank, pricing every layer as full attention: a decode row reads its sequence, a prefill chunk its prefix plus the pairs within the chunk. kind=scheduled: this rank; kind=imbalance: the busiest rank's excess over this rank. The context-length counterpart of sglang:dp_attention_tokens_total; like it, speculative-decode steps count one query per row. Sliding-window layers execute fewer pairs than counted, so on hybrid-SWA models long rows are overstated.
+# TYPE sglang:dp_attention_pairs_total counter
+sglang:dp_attention_pairs_total{engine_type="unified",kind="scheduled",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="0"} 0.0
+sglang:dp_attention_pairs_total{engine_type="unified",kind="imbalance",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="0"} 0.0
+sglang:dp_attention_pairs_total{engine_type="unified",kind="scheduled",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="1"} 0.0
+sglang:dp_attention_pairs_total{engine_type="unified",kind="imbalance",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="1"} 0.0
+# HELP sglang:dp_attention_token_imbalance_ratio Per MLP-sync step, max tokens over mean tokens across the DP ranks (1.0 = balanced, num_dp_ranks = one busy rank). Reported once per engine, by the scheduler of DP rank 0.
+# TYPE sglang:dp_attention_token_imbalance_ratio histogram
+sglang:dp_attention_token_imbalance_ratio_sum{engine_type="unified",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="0"} 0.0
+sglang:dp_attention_token_imbalance_ratio_bucket{engine_type="unified",le="1.0",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="0"} 0.0
+sglang:dp_attention_token_imbalance_ratio_bucket{engine_type="unified",le="1.5",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="0"} 0.0
+sglang:dp_attention_token_imbalance_ratio_bucket{engine_type="unified",le="2.0",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="0"} 0.0
+sglang:dp_attention_token_imbalance_ratio_bucket{engine_type="unified",le="2.5",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="0"} 0.0
+sglang:dp_attention_token_imbalance_ratio_bucket{engine_type="unified",le="3.0",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="0"} 0.0
+sglang:dp_attention_token_imbalance_ratio_bucket{engine_type="unified",le="4.0",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="0"} 0.0
+sglang:dp_attention_token_imbalance_ratio_bucket{engine_type="unified",le="5.0",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="0"} 0.0
+sglang:dp_attention_token_imbalance_ratio_bucket{engine_type="unified",le="7.5",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="0"} 0.0
+sglang:dp_attention_token_imbalance_ratio_bucket{engine_type="unified",le="10.0",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="0"} 0.0
+sglang:dp_attention_token_imbalance_ratio_bucket{engine_type="unified",le="15.0",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="0"} 0.0
+sglang:dp_attention_token_imbalance_ratio_bucket{engine_type="unified",le="20.0",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="0"} 0.0
+sglang:dp_attention_token_imbalance_ratio_bucket{engine_type="unified",le="30.0",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="0"} 0.0
+sglang:dp_attention_token_imbalance_ratio_bucket{engine_type="unified",le="45.0",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="0"} 0.0
+sglang:dp_attention_token_imbalance_ratio_bucket{engine_type="unified",le="60.0",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="0"} 0.0
+sglang:dp_attention_token_imbalance_ratio_bucket{engine_type="unified",le="+Inf",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="0"} 0.0
+sglang:dp_attention_token_imbalance_ratio_count{engine_type="unified",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="0"} 0.0
+sglang:dp_attention_token_imbalance_ratio_sum{engine_type="unified",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="1"} 0.0
+sglang:dp_attention_token_imbalance_ratio_bucket{engine_type="unified",le="1.0",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="1"} 0.0
+sglang:dp_attention_token_imbalance_ratio_bucket{engine_type="unified",le="1.5",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="1"} 0.0
+sglang:dp_attention_token_imbalance_ratio_bucket{engine_type="unified",le="2.0",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="1"} 0.0
+sglang:dp_attention_token_imbalance_ratio_bucket{engine_type="unified",le="2.5",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="1"} 0.0
+sglang:dp_attention_token_imbalance_ratio_bucket{engine_type="unified",le="3.0",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="1"} 0.0
+sglang:dp_attention_token_imbalance_ratio_bucket{engine_type="unified",le="4.0",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="1"} 0.0
+sglang:dp_attention_token_imbalance_ratio_bucket{engine_type="unified",le="5.0",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="1"} 0.0
+sglang:dp_attention_token_imbalance_ratio_bucket{engine_type="unified",le="7.5",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="1"} 0.0
+sglang:dp_attention_token_imbalance_ratio_bucket{engine_type="unified",le="10.0",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="1"} 0.0
+sglang:dp_attention_token_imbalance_ratio_bucket{engine_type="unified",le="15.0",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="1"} 0.0
+sglang:dp_attention_token_imbalance_ratio_bucket{engine_type="unified",le="20.0",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="1"} 0.0
+sglang:dp_attention_token_imbalance_ratio_bucket{engine_type="unified",le="30.0",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="1"} 0.0
+sglang:dp_attention_token_imbalance_ratio_bucket{engine_type="unified",le="45.0",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="1"} 0.0
+sglang:dp_attention_token_imbalance_ratio_bucket{engine_type="unified",le="60.0",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="1"} 0.0
+sglang:dp_attention_token_imbalance_ratio_bucket{engine_type="unified",le="+Inf",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="1"} 0.0
+sglang:dp_attention_token_imbalance_ratio_count{engine_type="unified",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="1"} 0.0
+# HELP sglang:dp_attention_sync_wait_seconds Wall time of this DP rank's scheduler MLP-sync all-gather per step. On the gloo path (the default with overlap scheduling) this is waiting for the slowest rank; on the device-group paths it also includes the gather's stream sync.
+# TYPE sglang:dp_attention_sync_wait_seconds histogram
+sglang:dp_attention_sync_wait_seconds_sum{engine_type="unified",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="0"} 0.0
+sglang:dp_attention_sync_wait_seconds_bucket{engine_type="unified",le="0.0001",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="0"} 0.0
+sglang:dp_attention_sync_wait_seconds_bucket{engine_type="unified",le="0.00025",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="0"} 0.0
+sglang:dp_attention_sync_wait_seconds_bucket{engine_type="unified",le="0.0005",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="0"} 0.0
+sglang:dp_attention_sync_wait_seconds_bucket{engine_type="unified",le="0.001",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="0"} 0.0
+sglang:dp_attention_sync_wait_seconds_bucket{engine_type="unified",le="0.0025",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="0"} 0.0
+sglang:dp_attention_sync_wait_seconds_bucket{engine_type="unified",le="0.005",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="0"} 0.0
+sglang:dp_attention_sync_wait_seconds_bucket{engine_type="unified",le="0.01",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="0"} 0.0
+sglang:dp_attention_sync_wait_seconds_bucket{engine_type="unified",le="0.025",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="0"} 0.0
+sglang:dp_attention_sync_wait_seconds_bucket{engine_type="unified",le="0.05",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="0"} 0.0
+sglang:dp_attention_sync_wait_seconds_bucket{engine_type="unified",le="0.1",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="0"} 0.0
+sglang:dp_attention_sync_wait_seconds_bucket{engine_type="unified",le="0.25",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="0"} 0.0
+sglang:dp_attention_sync_wait_seconds_bucket{engine_type="unified",le="0.5",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="0"} 0.0
+sglang:dp_attention_sync_wait_seconds_bucket{engine_type="unified",le="1.0",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="0"} 0.0
+sglang:dp_attention_sync_wait_seconds_bucket{engine_type="unified",le="+Inf",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="0"} 0.0
+sglang:dp_attention_sync_wait_seconds_count{engine_type="unified",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="0"} 0.0
+sglang:dp_attention_sync_wait_seconds_sum{engine_type="unified",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="1"} 0.0
+sglang:dp_attention_sync_wait_seconds_bucket{engine_type="unified",le="0.0001",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="1"} 0.0
+sglang:dp_attention_sync_wait_seconds_bucket{engine_type="unified",le="0.00025",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="1"} 0.0
+sglang:dp_attention_sync_wait_seconds_bucket{engine_type="unified",le="0.0005",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="1"} 0.0
+sglang:dp_attention_sync_wait_seconds_bucket{engine_type="unified",le="0.001",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="1"} 0.0
+sglang:dp_attention_sync_wait_seconds_bucket{engine_type="unified",le="0.0025",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="1"} 0.0
+sglang:dp_attention_sync_wait_seconds_bucket{engine_type="unified",le="0.005",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="1"} 0.0
+sglang:dp_attention_sync_wait_seconds_bucket{engine_type="unified",le="0.01",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="1"} 0.0
+sglang:dp_attention_sync_wait_seconds_bucket{engine_type="unified",le="0.025",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="1"} 0.0
+sglang:dp_attention_sync_wait_seconds_bucket{engine_type="unified",le="0.05",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="1"} 0.0
+sglang:dp_attention_sync_wait_seconds_bucket{engine_type="unified",le="0.1",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="1"} 0.0
+sglang:dp_attention_sync_wait_seconds_bucket{engine_type="unified",le="0.25",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="1"} 0.0
+sglang:dp_attention_sync_wait_seconds_bucket{engine_type="unified",le="0.5",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="1"} 0.0
+sglang:dp_attention_sync_wait_seconds_bucket{engine_type="unified",le="1.0",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="1"} 0.0
+sglang:dp_attention_sync_wait_seconds_bucket{engine_type="unified",le="+Inf",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="1"} 0.0
+sglang:dp_attention_sync_wait_seconds_count{engine_type="unified",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="1"} 0.0
+# HELP sglang:max_total_num_tokens Maximum total number of tokens in the KV cache pool.
+# TYPE sglang:max_total_num_tokens gauge
+sglang:max_total_num_tokens{engine_type="unified",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="1"} 65536.0
+sglang:max_total_num_tokens{engine_type="unified",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="0"} 65536.0
+# HELP sglang:weight_memory_usage_gb Memory used by model weights in GB.
+# TYPE sglang:weight_memory_usage_gb gauge
+sglang:weight_memory_usage_gb{engine_type="unified",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="1"} 14.806640625
+sglang:weight_memory_usage_gb{engine_type="unified",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="0"} 14.806640625
+# HELP sglang:kv_cache_memory_usage_gb Memory used by the KV cache pools in GB.
+# TYPE sglang:kv_cache_memory_usage_gb gauge
+sglang:kv_cache_memory_usage_gb{engine_type="unified",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="1"} 1.91326904296875
+sglang:kv_cache_memory_usage_gb{engine_type="unified",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="0"} 1.91326904296875
+# HELP sglang:graph_memory_usage_gb Memory used by captured device graphs in GB.
+# TYPE sglang:graph_memory_usage_gb gauge
+sglang:graph_memory_usage_gb{engine_type="unified",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",phase="prefill",pp_rank="0",tp_rank="1"} 0.0
+sglang:graph_memory_usage_gb{engine_type="unified",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",phase="decode",pp_rank="0",tp_rank="1"} 0.2578125
+sglang:graph_memory_usage_gb{engine_type="unified",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",phase="target_verify",pp_rank="0",tp_rank="1"} 0.0
+sglang:graph_memory_usage_gb{engine_type="unified",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",phase="draft_prefill",pp_rank="0",tp_rank="1"} 0.0
+sglang:graph_memory_usage_gb{engine_type="unified",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",phase="draft_decode",pp_rank="0",tp_rank="1"} 0.0
+sglang:graph_memory_usage_gb{engine_type="unified",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",phase="draft_extend",pp_rank="0",tp_rank="1"} 0.0
+sglang:graph_memory_usage_gb{engine_type="unified",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",phase="prefill",pp_rank="0",tp_rank="0"} 0.0
+sglang:graph_memory_usage_gb{engine_type="unified",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",phase="decode",pp_rank="0",tp_rank="0"} 0.2578125
+sglang:graph_memory_usage_gb{engine_type="unified",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",phase="target_verify",pp_rank="0",tp_rank="0"} 0.0
+sglang:graph_memory_usage_gb{engine_type="unified",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",phase="draft_prefill",pp_rank="0",tp_rank="0"} 0.0
+sglang:graph_memory_usage_gb{engine_type="unified",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",phase="draft_decode",pp_rank="0",tp_rank="0"} 0.0
+sglang:graph_memory_usage_gb{engine_type="unified",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",phase="draft_extend",pp_rank="0",tp_rank="0"} 0.0
+# HELP sglang:page_size KV cache page size in tokens.
+# TYPE sglang:page_size gauge
+sglang:page_size{engine_type="unified",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="1"} 512.0
+sglang:page_size{engine_type="unified",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="0"} 512.0
+# HELP sglang:num_pages Number of KV cache pages.
+# TYPE sglang:num_pages gauge
+sglang:num_pages{engine_type="unified",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="1"} 128.0
+sglang:num_pages{engine_type="unified",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="0"} 128.0
+# HELP sglang:context_len Maximum context length.
+# TYPE sglang:context_len gauge
+sglang:context_len{engine_type="unified",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="1"} 163840.0
+sglang:context_len{engine_type="unified",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="0"} 163840.0
+# HELP sglang:startup_available_gpu_memory_gb Available GPU memory in GB at startup.
+# TYPE sglang:startup_available_gpu_memory_gb gauge
+sglang:startup_available_gpu_memory_gb{engine_type="unified",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="1"} 59.66162109375
+sglang:startup_available_gpu_memory_gb{engine_type="unified",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",moe_ep_rank="0",pp_rank="0",tp_rank="0"} 59.66162109375
+# HELP sglang:startup_time_seconds Engine startup duration by phase in seconds.
+# TYPE sglang:startup_time_seconds gauge
+sglang:startup_time_seconds{engine_type="unified",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",phase="load_weight"} 3.89834501221776
+sglang:startup_time_seconds{engine_type="unified",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",phase="kv_cache_allocation"} 0.42520056292414665
+sglang:startup_time_seconds{engine_type="unified",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",phase="scheduler_e2e"} 28.063713986426592
+sglang:startup_time_seconds{engine_type="unified",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",phase="tokenizer_e2e"} 52.14922847598791
+# HELP sglang:startup_cuda_graph_time_seconds CUDA graph capture duration by phase in seconds.
+# TYPE sglang:startup_cuda_graph_time_seconds gauge
+sglang:startup_cuda_graph_time_seconds{engine_type="unified",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",phase="prefill"} 0.0
+sglang:startup_cuda_graph_time_seconds{engine_type="unified",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",phase="decode"} 10.552035249769688
+sglang:startup_cuda_graph_time_seconds{engine_type="unified",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",phase="target_verify"} 0.0
+sglang:startup_cuda_graph_time_seconds{engine_type="unified",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",phase="draft_prefill"} 0.0
+sglang:startup_cuda_graph_time_seconds{engine_type="unified",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",phase="draft_decode"} 0.0
+sglang:startup_cuda_graph_time_seconds{engine_type="unified",model_name="/team/chenboxun/model/DeepSeek-V2-Lite-Chat",phase="draft_extend"} 0.0
+# HELP sglang:routing_keys_active Number of unique routing keys with active requests
+# TYPE sglang:routing_keys_active gauge
+sglang:routing_keys_active 0.0
+# HELP sglang:http_requests_active Number of currently active HTTP requests
+# TYPE sglang:http_requests_active gauge
+sglang:http_requests_active{endpoint="/metrics",method="GET"} 1.0
