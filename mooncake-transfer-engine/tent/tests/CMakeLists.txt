@@ -524,6 +524,14 @@ target_include_directories(tent_qos_contract_test
                            PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../include)
 add_test(NAME tent_qos_contract_test COMMAND tent_qos_contract_test)
 
+add_executable(tent_bandwidth_relay_test bandwidth_relay_test.cpp
+                                         ../src/runtime/bandwidth_relay.cpp)
+target_link_libraries(tent_bandwidth_relay_test PRIVATE tent_common gtest
+                                                        gtest_main)
+target_include_directories(tent_bandwidth_relay_test
+                           PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../include)
+add_test(NAME tent_bandwidth_relay_test COMMAND tent_bandwidth_relay_test)
+
 add_executable(tent_transport_selector_test transport_selector_test.cpp)
 target_link_libraries(tent_transport_selector_test PRIVATE gtest gtest_main
                                                            tent_link_group)

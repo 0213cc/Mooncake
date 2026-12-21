@@ -85,6 +85,47 @@ bool DeviceSelector::isDeviceAvailable(int dev_id) const {
     return usable(dev_id);
 }
 
+bool DeviceSelector::shareRelayRails(const std::string& path) {
+    relay_rails_ready_ = false;
+    if (!smart_selection_enabled_ || !local_topology_) return false;
+    std::vector<std::string> names(local_topology_->getNicCount());
+    for (const auto& [id, dev] : devices_)
+        names[id] = local_topology_->getNicEntry(id)->name;
+    auto rails = mapRelayRails(path, names);
+    if (!rails) return false;
+    for (auto& [id, dev] : devices_) {
+        dev.rail = std::shared_ptr<RelayRail>(rails, rails.get() + id);
+        dev.shared_rail = true;
+    }
+    relay_rails_ready_ = true;
+    return true;
+}
+
+RelayIngress DeviceSelector::relayIngress(uint64_t mask, int via) const {
+    if (!smart_selection_enabled_ || !relay_rails_ready_ || !mask ||
+        (mask & (mask - 1)) || via < 0)
+        return {};
+    const int id = __builtin_ctzll(mask);
+    if (!usable(id)) return {};
+    const auto* entry =
+        local_topology_->getMemEntry("cuda:" + std::to_string(via));
+    if (!entry || !isNumaEligible(entry, id)) return {};
+    bool allowed = false;
+    for (const auto& rank : entry->device_list) {
+        if (std::find(rank.begin(), rank.end(), id) != rank.end()) {
+            allowed = true;
+            break;
+        }
+    }
+    if (!allowed) return {};
+    const auto* nic = local_topology_->getNicEntry(id);
+    if (!nic || (GdrReachability::hasAnyExclusion() &&
+                 !GdrReachability::instance().localReachable(nic->name, via)))
+        return {};
+    const auto& dev = devices_.at(id);
+    return {dev.rail, dev.schedulingBytes(), dev.getTransmitBandwidth()};
+}
+
 Status DeviceSelector::enableSharedQuota(const std::string& shm_name) {
     slot_manager_ = std::make_shared<SharedSlotManager>(this);
     slot_manager_->setRotationIntervalMs(
@@ -231,10 +272,10 @@ Status DeviceSelector::buildCandidates(const Topology::MemEntry* entry,
     // Lower score = better candidate
     auto add_candidate = [&](int dev_id, size_t rank) {
         auto& dev = devices_[dev_id];
-        uint64_t inflight = dev.getInflightBytes();
+        uint64_t inflight = dev.schedulingBytes();
         double ewma_bw = dev.getEwmaBandwidth();
         double predicted_time =
-            static_cast<double>(inflight + slice_bytes) / ewma_bw;
+            (static_cast<double>(inflight) + slice_bytes) / ewma_bw;
         double rank_penalty = sched_params_.numa_tier_weights[rank];
         double score = predicted_time * rank_penalty;
         score +=

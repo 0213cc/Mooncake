@@ -224,6 +224,37 @@ struct NicLoadStats {
     double ewma_bandwidth_bps{0.0};
 };
 
+// Per bandwidth rule. Read deltas between drained boundaries for an
+// exact window. These are route counters, not end-to-end goodput.
+struct RelayStats {
+    std::string policy;
+    int destination{-1};
+    int via{-1};
+    uint64_t groups{0};
+    uint64_t eligible_bytes{0};
+    uint64_t planned_bytes{0};
+    uint64_t admitted_bytes{0};
+    uint64_t completed_bytes{0};
+    uint64_t failed_bytes{0};
+    uint64_t unavailable_groups{0};
+    uint64_t limited_groups{0};
+    uint64_t feedback_samples{0};
+    size_t proxy_workers{0};
+    size_t relay_depth{0};
+    size_t staging_chunks{0};
+    bool relay_metrics{false};
+    // Optional per-rule diagnostics. Gauges and lifetime high water mark
+    // are sampled independently. Subtract only the cumulative fields.
+    uint64_t queued_reads{0};
+    uint64_t active_reads{0};
+    uint64_t peak_active_reads{0};
+    uint64_t started_reads{0};
+    uint64_t queue_wait_ns{0};
+    uint64_t active_ns{0};
+    uint64_t first_hop_ns{0};
+    uint64_t second_hop_ns{0};
+};
+
 enum Permission {
     kLocalReadWrite,
     kGlobalReadOnly,

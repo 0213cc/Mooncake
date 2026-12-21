@@ -195,6 +195,10 @@ Status TransferEngine::progressBatch(BatchID batch_id,
     return impl_->progressBatch(batch_id, overall_status);
 }
 
+std::vector<RelayStats> TransferEngine::getRelayStats() const {
+    return impl_->getRelayStats();
+}
+
 Status TransferEngine::getNicLoadStats(std::vector<NicLoadStats>& stats) const {
     return impl_->getNicLoadStats(stats);
 }

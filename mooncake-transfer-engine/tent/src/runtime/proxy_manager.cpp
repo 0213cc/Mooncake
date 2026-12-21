@@ -20,16 +20,22 @@
 #include "tent/transport/nvlink/nvlink_transport.h"
 #endif
 #include <algorithm>
+#include <array>
 #include <cstring>
+#include <list>
+#include <numeric>
 #include <sstream>
 #include <mutex>
 
 namespace mooncake {
 namespace tent {
 ProxyManager::ProxyManager(TransferEngineImpl* impl, size_t chunk_size,
-                           size_t chunk_count)
+                           size_t chunk_count, size_t relay_depth,
+                           bool relay_metrics)
     : chunk_size_(chunk_size),
       chunk_count_(chunk_count),
+      relay_depth_(relay_depth),
+      relay_metrics_(relay_metrics),
       impl_(impl),
       shutdown_drain_timeout_(std::chrono::milliseconds(
           impl->conf_->get("staging/shutdown_drain_timeout_ms", 30000L))) {
@@ -43,7 +49,8 @@ ProxyManager::~ProxyManager() { deconstruct(); }
 
 void ProxyManager::flushPendingCleanups(bool unpin_remote_buffers) {
     if (!has_pending_cleanups_.load(std::memory_order_relaxed)) return;
-    std::vector<Batch*> batches_to_release;
+    std::vector<BatchID> batches_to_release;
+    std::vector<StagingTask> relays_to_finish;
     std::vector<uint64_t> local_addrs_to_unpin;
     std::vector<std::pair<std::string, uint64_t>> remote_addrs_to_unpin;
     {
@@ -69,12 +76,16 @@ void ProxyManager::flushPendingCleanups(bool unpin_remote_buffers) {
                     ++batch_it;
                     continue;
                 }
-                batches_to_release.push_back((Batch*)*batch_it);
+                batches_to_release.push_back(*batch_it);
                 batch_it = it->batches.erase(batch_it);
             }
 
             internal::pollRemoteOperations(it->remote_operations);
             if (it->batches.empty()) {
+                if (it->relay) {
+                    relays_to_finish.push_back(std::move(*it->relay));
+                    it->relay.reset();
+                }
                 local_addrs_to_unpin.insert(local_addrs_to_unpin.end(),
                                             it->local_addrs.begin(),
                                             it->local_addrs.end());
@@ -99,8 +110,9 @@ void ProxyManager::flushPendingCleanups(bool unpin_remote_buffers) {
         }
     }
 
-    for (auto batch : batches_to_release) impl_->releaseBatch(batch);
+    for (auto batch : batches_to_release) impl_->freeBatch(batch);
     for (auto addr : local_addrs_to_unpin) unpinStageBuffer(addr);
+    for (auto& task : relays_to_finish) finishTransfer(task, false);
     for (auto& [server, addr] : remote_addrs_to_unpin) {
         ControlClient::unpinStageBuffer(server, addr);
     }
@@ -118,6 +130,20 @@ Status ProxyManager::deconstruct() {
             shards_[i].cv.notify_all();
         }
         if (shards_[i].thread.joinable()) shards_[i].thread.join();
+    }
+
+    // No worker can start a queued task after the joins. These parents
+    // have no children, so all their reservations can be refunded now.
+    for (auto& shard : shards_) {
+        std::queue<StagingTask> queued;
+        {
+            std::lock_guard<std::mutex> lk(shard.mu);
+            queued.swap(shard.queue);
+        }
+        while (!queued.empty()) {
+            discardQueued(queued.front());
+            queued.pop();
+        }
     }
 
     auto has_pending_batches = [this]() {
@@ -358,8 +384,146 @@ Status ProxyManager::submit(TaskInfo* task, BatchID batch,
     return Status::OK();
 }
 
+RelayIngress ProxyManager::relayIngress(const GpuReadRelay& relay) const {
+    auto& rdma = impl_->transport_list_[RDMA];
+    if (!rdma || !relay.ingress_device_mask) return {};
+    return rdma->relayIngress(*relay.ingress_device_mask, relay.via);
+}
+
+AdaptiveRelayPolicy::Plan ProxyManager::planGpuReadRelay(
+    const GpuReadRelay& relay, const std::vector<uint64_t>& lengths) const {
+    if (relay.adaptive->bandwidth) {
+        auto& counters = relay.adaptive->bandwidth->counters;
+        counters.groups.fetch_add(1, std::memory_order_relaxed);
+        const auto ingress = relayIngress(relay);
+        if (!ingress.rail) {
+            uint64_t bytes = 0;
+            for (auto length : lengths) bytes += length;
+            counters.eligible_bytes.fetch_add(bytes, std::memory_order_relaxed);
+            counters.unavailable_groups.fetch_add(1, std::memory_order_relaxed);
+            VLOG(1) << "Bandwidth GPU read: unavailable ingress, direct";
+            return {};
+        }
+        auto plan = relay.adaptive->plan(lengths, chunk_size_, ingress.bytes,
+                                         ingress.bytes_per_sec);
+        const auto& split = plan.split;
+        counters.eligible_bytes.fetch_add(plan.total_bytes,
+                                          std::memory_order_relaxed);
+        counters.planned_bytes.fetch_add(split.bytes,
+                                         std::memory_order_relaxed);
+        if (split.limited)
+            counters.limited_groups.fetch_add(1, std::memory_order_relaxed);
+        VLOG(1) << "Bandwidth GPU read: destination=" << relay.destination
+                << ", via=" << relay.via << ", reads=" << lengths.size()
+                << ", bytes=" << plan.total_bytes
+                << ", target_bytes=" << split.target_bytes
+                << ", planned_bytes=" << split.bytes
+                << ", direct_queue_us=" << split.direct_queue_us
+                << ", relay_queue_us=" << split.relay_queue_us
+                << ", ingress_queue_us=" << split.ingress_queue_us
+                << ", ingress_bps=" << ingress.bytes_per_sec
+                << ", bias_us=" << split.bias_us
+                << ", direct_us=" << split.direct_us
+                << ", best_us=" << split.best_us
+                << ", limited=" << split.limited;
+        return plan;
+    }
+    const auto plan = relay.adaptive->plan(lengths, chunk_size_);
+    if (relay.adaptive->queue_profile) {
+        VLOG(1) << "Queue GPU read: destination=" << relay.destination
+                << ", reads=" << lengths.size()
+                << ", bytes=" << plan.total_bytes
+                << ", base=" << plan.initial_count << ", planned=" << plan.count
+                << ", requested=" << plan.requested_count
+                << ", available=" << plan.available_count
+                << ", direct_queue_us=" << plan.direct_queue_us
+                << ", relay_queue_us=" << plan.relay_queue_us
+                << ", feedback_reads=" << plan.feedback_reads
+                << ", limited=" << plan.limited;
+        return plan;
+    }
+    VLOG(1) << "Adaptive GPU read: destination=" << relay.destination
+            << ", bytes=" << plan.total_bytes
+            << ", relay_bytes=" << plan.relay_bytes
+            << ", direct_us=" << plan.direct_us << ", best_us=" << plan.best_us
+            << ", limited=" << plan.limited;
+    return plan;
+}
+
+// Reserve enough registered storage for ANY set of up to D active READs.
+// A small READ needs one block, a large one needs a second for pipelining.
+// Extra queued claims cost no blocks. Do not tie a queued READ to a lane:
+// whichever READ finishes first can make room for the head of the queue.
+bool ProxyManager::borrowRelaySlots(StagingTask& task,
+                                    uint64_t& registration_addr) {
+    const auto id =
+        next_relay_shard_.fetch_add(1, std::memory_order_relaxed) % kShards;
+    auto& shard = shards_[id];
+    const auto& location = task.params[1];
+    const bool large = task.relay_bytes > chunk_size_;
+    std::lock_guard<std::mutex> lock(shard.mu);
+    auto& slots = shard.relay_buffers[location];
+    const auto previous = slots.pinned;
+    ++slots.users;
+    if (large) ++slots.large_users;
+    while (slots.pinned < slots.required(relay_depth_)) {
+        uint64_t addr = 0;
+        if (!pinStageBuffer(location, addr, false).ok()) {
+            --slots.users;
+            if (large) --slots.large_users;
+            while (slots.pinned > previous) {
+                unpinStageBuffer(slots.available.back());
+                slots.available.pop_back();
+                --slots.pinned;
+            }
+            if (!slots.users) shard.relay_buffers.erase(location);
+            return false;
+        }
+        if (!slots.pinned) slots.sample = addr;
+        ++slots.pinned;
+        slots.available.push_back(addr);
+    }
+    task.relay_shard = id;
+    task.relay_slot_count = large ? 2 : 1;
+    registration_addr = slots.sample;
+    return true;
+}
+
+// Called with the shard lock held while filling a free execution slot.
+void ProxyManager::assignRelaySlots(StagingTask& task) {
+    auto& pool = shards_[*task.relay_shard].relay_buffers.at(task.params[1]);
+    for (size_t i = 0; i < task.relay_slot_count; ++i) {
+        task.relay_slots[i] = pool.available.back();
+        pool.available.pop_back();
+    }
+}
+
+void ProxyManager::returnRelaySlots(const StagingTask& task) {
+    if (!task.relay_shard) {
+        for (size_t i = 0; i < task.relay_slot_count; ++i)
+            unpinStageBuffer(task.relay_slots[i]);
+        return;
+    }
+    auto& shard = shards_[*task.relay_shard];
+    std::lock_guard<std::mutex> lock(shard.mu);
+    auto it = shard.relay_buffers.find(task.params[1]);
+    auto& slots = it->second;
+    // A rejected or queued claim has no checked-out addresses to return.
+    for (size_t i = 0; i < task.relay_slot_count; ++i)
+        if (task.relay_slots[i]) slots.available.push_back(task.relay_slots[i]);
+    --slots.users;
+    if (task.relay_slot_count > 1) --slots.large_users;
+    while (slots.pinned > slots.required(relay_depth_)) {
+        unpinStageBuffer(slots.available.back());
+        slots.available.pop_back();
+        --slots.pinned;
+    }
+    if (!slots.users) shard.relay_buffers.erase(it);
+}
+
 bool ProxyManager::trySubmitGpuReadRelay(TaskInfo* task, BatchID batch,
-                                         const GpuReadRelay& relay) {
+                                         const GpuReadRelay& relay,
+                                         uint64_t via_bytes) {
 #ifdef USE_CUDA
     const auto destination = relay.destination;
     const auto via = relay.via;
@@ -367,43 +531,81 @@ bool ProxyManager::trySubmitGpuReadRelay(TaskInfo* task, BatchID batch,
     if (request.opcode != Request::READ || !request.length ||
         getCudaDeviceForPtr(request.source) != destination)
         return false;
+    if (!relay.adaptive) via_bytes = request.length;
+    const bool bandwidth = relay.adaptive && relay.adaptive->bandwidth;
+    if (!via_bytes || via_bytes > request.length ||
+        (!bandwidth && via_bytes != request.length))
+        return false;
+    const auto ingress = bandwidth ? relayIngress(relay) : RelayIngress{};
+    if (bandwidth && !ingress.rail) return false;
     auto* nvlink =
         dynamic_cast<NVLinkTransport*>(impl_->transport_list_[NVLINK].get());
     if (!nvlink) return false;
     auto flush = nvlink->relayNeedsFlush(destination, via);
     if (!flush.has_value()) return false;
     const std::string location = "cuda:" + std::to_string(via);
-    uint64_t first_slot = 0;
-    if (!pinStageBuffer(location, first_slot, false).ok()) return false;
-    auto desc = impl_->metadata_->segmentManager().getLocal();
-    auto buffer = desc ? desc->findBuffer(first_slot, chunk_size_) : nullptr;
-    const auto carries = [buffer](TransportType type) {
-        return buffer &&
-               std::find(buffer->transports.begin(), buffer->transports.end(),
-                         type) != buffer->transports.end();
-    };
-    if (!carries(RDMA) || !carries(NVLINK) ||
-        !desc->findBuffer(reinterpret_cast<uint64_t>(request.source),
-                          request.length)) {
-        unpinStageBuffer(first_slot);
-        return false;
-    }
     StagingTask staged;
     staged.native = task;
     staged.batch = batch;
     staged.params = {"", location, ""};
-    staged.relay_slots.push_back(first_slot);
-    uint64_t other_slot = 0;
-    if (request.length > chunk_size_ &&
-        pinStageBuffer(location, other_slot, false).ok())
-        staged.relay_slots.push_back(other_slot);
+    staged.relay_bytes = via_bytes;
+    uint64_t registration_addr = 0;
+    if (bandwidth) {
+        if (!borrowRelaySlots(staged, registration_addr)) return false;
+    } else {
+        uint64_t addr = 0;
+        if (!pinStageBuffer(location, addr, false).ok()) return false;
+        registration_addr = addr;
+        staged.relay_slots[staged.relay_slot_count++] = addr;
+        if (via_bytes > chunk_size_ &&
+            pinStageBuffer(location, addr, false).ok())
+            staged.relay_slots[staged.relay_slot_count++] = addr;
+    }
+    auto desc = impl_->metadata_->segmentManager().getLocal();
+    auto buffer =
+        desc ? desc->findBuffer(registration_addr, chunk_size_) : nullptr;
+    auto* target =
+        desc ? desc->findBuffer(reinterpret_cast<uint64_t>(request.source),
+                                request.length)
+             : nullptr;
+    const auto carries = [](const BufferDesc* region, TransportType type) {
+        return region &&
+               std::find(region->transports.begin(), region->transports.end(),
+                         type) != region->transports.end();
+    };
+    // The local NVLink copy only needs a known destination, not an IPC
+    // export. A direct suffix additionally needs RDMA registration there.
+    if (!carries(buffer, RDMA) || !carries(buffer, NVLINK) || !target ||
+        (via_bytes < request.length && !carries(target, RDMA))) {
+        returnRelaySlots(staged);
+        return false;
+    }
+    if (relay.adaptive) {
+        if (!relay.adaptive->reserve(via_bytes, staged.relay_slot_count)) {
+            returnRelaySlots(staged);
+            VLOG(1) << "Adaptive GPU read: donor quota exhausted";
+            return false;
+        }
+        staged.adaptive = relay.adaptive;
+    }
+    if (bandwidth)
+        relay.adaptive->bandwidth->counters.admitted_bytes.fetch_add(
+            via_bytes, std::memory_order_relaxed);
+    staged.direct_mask = task->device_mask;
+    staged.direct_pending = request.length - via_bytes;
+    if (staged.direct_pending)
+        staged.adaptive->destination->direct_bytes.fetch_add(
+            staged.direct_pending, std::memory_order_relaxed);
+    if (bandwidth && relay.adaptive->bandwidth->use_ingress)
+        staged.ingress =
+            std::make_shared<RelayReservation>(ingress.rail, via_bytes);
     staged.flush_relay = *flush;
     if (relay.ingress_device_mask)
         task->device_mask = *relay.ingress_device_mask;
     task->staging = true;
     VLOG(1) << "GPU read relay: RDMA -> " << location
-            << " -> NVLink -> cuda:" << destination
-            << ", bytes=" << request.length;
+            << " -> NVLink -> cuda:" << destination << ", bytes=" << via_bytes
+            << ", direct_suffix=" << staged.direct_pending;
     enqueue(std::move(staged));
     return true;
 #else
@@ -417,13 +619,20 @@ void ProxyManager::enqueue(StagingTask staging_task) {
     static std::atomic<size_t> next_queue_index(0);
     thread_local const size_t submitter_shard =
         next_queue_index.fetch_add(1) % kShards;
-    const size_t id =
-        staging_task.relay_slots.empty()
-            ? submitter_shard
-            : next_relay_shard_.fetch_add(1, std::memory_order_relaxed) %
-                  kShards;
+    size_t id = submitter_shard;
+    if (staging_task.relay_shard)
+        id = *staging_task.relay_shard;
+    else if (staging_task.relay_slot_count)
+        id =
+            next_relay_shard_.fetch_add(1, std::memory_order_relaxed) % kShards;
     {
         std::lock_guard<std::mutex> lk(shards_[id].mu);
+        if (relay_metrics_ && staging_task.adaptive &&
+            staging_task.adaptive->bandwidth) {
+            staging_task.enqueued = std::chrono::steady_clock::now();
+            staging_task.adaptive->bandwidth->counters.queued_reads.fetch_add(
+                1, std::memory_order_relaxed);
+        }
         shards_[id].queue.push(std::move(staging_task));
     }
     shards_[id].cv.notify_one();
@@ -494,113 +703,258 @@ struct StageBufferCache {
     ProxyManager& mgr;
 };
 
+// All mutable progress state lives with one physical owner. Only the shard
+// thread advances it, including the drain after a failed child.
+struct ProxyManager::Transfer {
+    using Clock = std::chrono::steady_clock;
+    enum class StageState {
+        DIRECT,
+        PRE,
+        CROSS,
+        POST,
+        INFLIGHT,
+        FINISH,
+        FAILED,
+        INFLIGHT_REMOTE
+    };
+
+    struct Chunk {
+        size_t offset;
+        size_t length;
+        uint64_t local_buf;
+        uint64_t remote_buf;
+        StageState prev_state;
+        StageState state;
+        BatchID batch;
+        size_t slot{0};
+        Clock::time_point issued{};
+    };
+
+    Transfer(ProxyManager& manager, StagingTask&& staged)
+        : task(std::move(staged)), cache(manager) {
+        if (task.enqueued == Clock::time_point{}) return;
+        counters = &task.adaptive->bandwidth->counters;
+        started = Clock::now();
+        counters->queued_reads.fetch_sub(1, std::memory_order_relaxed);
+        counters->started_reads.fetch_add(1, std::memory_order_relaxed);
+        counters->queue_wait_ns.fetch_add(nanos(started - task.enqueued),
+                                          std::memory_order_relaxed);
+        const auto active =
+            counters->active_reads.fetch_add(1, std::memory_order_relaxed) + 1;
+        auto peak = counters->peak_active_reads.load(std::memory_order_relaxed);
+        while (peak < active &&
+               !counters->peak_active_reads.compare_exchange_weak(
+                   peak, active, std::memory_order_relaxed)) {
+        }
+    }
+
+    static uint64_t nanos(Clock::duration elapsed) {
+        return std::chrono::duration_cast<std::chrono::nanoseconds>(elapsed)
+            .count();
+    }
+
+    void endMetrics() {
+        if (!counters) return;
+        counters->active_ns.fetch_add(nanos(Clock::now() - started),
+                                      std::memory_order_relaxed);
+        counters->active_reads.fetch_sub(1, std::memory_order_relaxed);
+    }
+
+    StagingTask task;
+    StageBufferCache cache;
+    static constexpr size_t kMaxBuffers = 16;
+    // Indices stay stable for the lifetime of a transfer. Compact pending
+    // indices in place each sweep, with no allocations in the poll loop.
+    std::vector<size_t> pending;
+    std::vector<Chunk> chunks;
+    std::array<bool, kMaxBuffers> local_locked{}, remote_locked{};
+    std::vector<internal::RemoteStageOperationPtr> remote_operations;
+    bool failed{false};
+    BandwidthProfile::Counters* counters{nullptr};
+    Clock::time_point started{};
+};
+
 void ProxyManager::runner(size_t id) {
     auto& shard = shards_[id];
+    std::list<Transfer> active;
+    uint64_t idle_sweeps = 0;
     while (running_.load(std::memory_order_acquire)) {
-        StagingTask task;
-        {
-            std::unique_lock<std::mutex> lk(shard.mu);
-            if (shard.queue.empty()) {
-                shard.cv.wait(
-                    lk, [&] { return !running_ || !shard.queue.empty(); });
-            }
-
-            if (!running_) break;
-            if (shard.queue.empty()) continue;
-
-            task = shard.queue.front();
-            shard.queue.pop();
-        }
-
-        if (!task.native) continue;
-        flushPendingCleanups();
-        StageBufferCache cache(*this);
-        bool buffers_safe_to_release = true;
-        std::vector<BatchID> undrained_batches;
-        std::vector<std::shared_ptr<internal::RemoteStageOperation>>
-            undrained_remote_operations;
-        auto status =
-            transferEventLoop(task, &cache, buffers_safe_to_release,
-                              undrained_batches, undrained_remote_operations);
-        // A failed sibling does not stop copies already using the caller's
-        // buffer. Keep the parent PENDING until those copies are terminal.
-        // Shutdown still uses the existing bounded deferred-teardown path.
-        uint64_t drain_polls = 0;
-        while (!buffers_safe_to_release &&
-               running_.load(std::memory_order_acquire)) {
-            for (auto it = undrained_batches.begin();
-                 it != undrained_batches.end();) {
-                TransferStatus child_status;
-                auto polled = impl_->progressBatch(*it, child_status);
-                if (polled.ok() && child_status.s != PENDING) {
-                    impl_->releaseBatch(reinterpret_cast<Batch*>(*it));
-                    it = undrained_batches.erase(it);
-                } else {
-                    if (!polled.ok()) {
-                        LOG_EVERY_N(WARNING, 100)
-                            << "Failed to drain staging copy: " << polled;
-                    }
-                    ++it;
-                }
-            }
-            internal::pollRemoteOperations(undrained_remote_operations);
-            buffers_safe_to_release = undrained_batches.empty() &&
-                                      undrained_remote_operations.empty();
-            if (!buffers_safe_to_release) waitBeforeNextPoll(drain_polls++);
-        }
-        if (buffers_safe_to_release) {
-            cache.reset();
-        } else {
-            LOG(WARNING) << "Staging cleanup could not drain all in-flight "
-                            "operations; deferring stage buffer cleanup";
-            PendingBufferCleanup pending;
-            for (auto& entry : cache.local_stage_buffers) {
-                pending.local_addrs.push_back(entry.second);
-            }
-            for (auto& server_entry : cache.remote_stage_buffers) {
-                for (auto& entry : server_entry.second) {
-                    pending.remote_addrs.push_back(
-                        {server_entry.first, entry.second});
-                }
-            }
-            pending.batches = std::move(undrained_batches);
-            pending.remote_operations = std::move(undrained_remote_operations);
+        bool progressed = false;
+        // Preserve FIFO and single-owner semantics for ordinary staging.
+        // Never hold the queue lock across a transport call or poll.
+        while (active.size() < relay_depth_) {
             {
-                std::lock_guard<std::mutex> lk(pending_cleanups_mu_);
-                pending_cleanups_.push_back(std::move(pending));
-                has_pending_cleanups_.store(true, std::memory_order_relaxed);
+                std::unique_lock<std::mutex> lk(shard.mu);
+                if (active.empty()) {
+                    shard.cv.wait(
+                        lk, [&] { return !running_ || !shard.queue.empty(); });
+                }
+                if (!running_ || shard.queue.empty()) break;
+                auto& next = shard.queue.front();
+                if (!active.empty() && (!next.relay_slot_count ||
+                                        !active.front().task.relay_slot_count))
+                    break;
+                if (next.relay_shard) assignRelaySlots(next);
+                active.emplace_back(*this, std::move(next));
+                shard.queue.pop();
+            }
+            progressed = true;
+            auto& transfer = active.back();
+            transfer.failed = !startTransfer(transfer).ok();
+        }
+
+        // One bounded pass per owner. Blocked copies, even on an error
+        // path, cannot stop a different owner from making progress.
+        for (auto it = active.begin(); it != active.end();) {
+            auto& transfer = *it;
+            if (!running_) break;
+            if (!transfer.failed && !advanceTransfer(transfer, progressed).ok())
+                transfer.failed = true;
+            if (transfer.failed ? !drainTransfer(transfer)
+                                : !transfer.pending.empty()) {
+                ++it;
+                continue;
+            }
+            retireTransfer(transfer);
+            it = active.erase(it);
+            progressed = true;
+        }
+        if (progressed) {
+            idle_sweeps = 0;
+        } else if (!active.empty() && running_) {
+            const auto delay = nextPollDelay(idle_sweeps++);
+            if (!delay.count()) {
+                std::this_thread::yield();
+            } else if (active.size() < relay_depth_ &&
+                       active.front().task.relay_slot_count) {
+                // A slow child must not delay newly arriving work when this
+                // worker has free capacity. Keep the normal poll deadline.
+                std::unique_lock<std::mutex> lk(shard.mu);
+                shard.cv.wait_for(lk, delay, [&] {
+                    return !running_ || (!shard.queue.empty() &&
+                                         shard.queue.front().relay_slot_count);
+                });
+            } else {
+                std::this_thread::sleep_for(delay);
             }
         }
-        if (buffers_safe_to_release) {
-            task.native->staging_status.store(status.ok() ? COMPLETED : FAILED,
-                                              std::memory_order_release);
-            impl_->notifyBatchMaybeReady(task.batch);
+    }
+
+    // Stop submissions first. Never recycle an active READ's addresses
+    // while its children may still be touching them.
+    for (auto& transfer : active) {
+        if (!drainTransfer(transfer)) {
+            deferTransfer(transfer);
+            continue;
         }
+        transfer.failed = true;
+        retireTransfer(transfer);
     }
 }
 
-Status ProxyManager::transferEventLoop(
-    StagingTask& task, StageBufferCache* cache, bool& buffers_safe_to_release,
-    std::vector<BatchID>& undrained_batches,
-    std::vector<std::shared_ptr<internal::RemoteStageOperation>>&
-        undrained_remote_operations) {
-    buffers_safe_to_release = true;
+void ProxyManager::retireTransfer(Transfer& transfer) {
+    if (transfer.task.relay_shard) returnRelaySlots(transfer.task);
+    transfer.cache.reset();
+    transfer.endMetrics();
+    finishTransfer(transfer.task, !transfer.failed);
+}
+
+void ProxyManager::discardQueued(StagingTask& task) {
+    if (task.relay_slot_count) returnRelaySlots(task);
+    if (task.enqueued != std::chrono::steady_clock::time_point{})
+        task.adaptive->bandwidth->counters.queued_reads.fetch_sub(
+            1, std::memory_order_relaxed);
+    finishTransfer(task, false);
+}
+
+void ProxyManager::finishTransfer(StagingTask& task, bool success) {
+    task.ingress.reset();
+    if (task.adaptive && task.adaptive->bandwidth) {
+        auto& c = task.adaptive->bandwidth->counters;
+        auto& terminal = success ? c.completed_bytes : c.failed_bytes;
+        terminal.fetch_add(task.relay_bytes, std::memory_order_relaxed);
+    }
+    if (task.direct_pending)
+        task.adaptive->destination->direct_bytes.fetch_sub(
+            task.direct_pending, std::memory_order_relaxed);
+    if (task.adaptive)
+        task.adaptive->release(task.relay_bytes, task.relay_slot_count);
+    task.native->staging_status.store(success ? COMPLETED : FAILED,
+                                      std::memory_order_release);
+    impl_->notifyBatchMaybeReady(task.batch);
+}
+
+// Until terminal, the child remains owned here and is never put onto the
+// engine's free list. All remaining children are polled once per sweep.
+bool ProxyManager::drainTransfer(Transfer& transfer) {
+    bool drained = true;
+    for (auto& chunk : transfer.chunks) {
+        if (!chunk.batch) continue;
+        TransferStatus status;
+        auto polled = impl_->progressBatch(chunk.batch, status);
+        if (!polled.ok() || status.s == PENDING) {
+            if (!polled.ok()) {
+                LOG_EVERY_N(WARNING, 100)
+                    << "Failed to drain staging copy: " << polled;
+            }
+            drained = false;
+            continue;
+        }
+        impl_->freeBatch(chunk.batch);
+        chunk.batch = 0;
+    }
+    return internal::pollRemoteOperations(transfer.remote_operations) &&
+           drained;
+}
+
+void ProxyManager::deferTransfer(Transfer& transfer) {
+    PendingBufferCleanup pending;
+    if (transfer.task.relay_shard)
+        pending.local_addrs.assign(
+            transfer.task.relay_slots.begin(),
+            transfer.task.relay_slots.begin() + transfer.task.relay_slot_count);
+    for (const auto& entry : transfer.cache.local_stage_buffers)
+        pending.local_addrs.push_back(entry.second);
+    for (const auto& server : transfer.cache.remote_stage_buffers)
+        for (const auto& entry : server.second)
+            pending.remote_addrs.emplace_back(server.first, entry.second);
+    for (const auto& chunk : transfer.chunks)
+        if (chunk.batch) pending.batches.push_back(chunk.batch);
+    pending.remote_operations = std::move(transfer.remote_operations);
+    // No successor will reuse this pool. Keep the actual DMA addresses
+    // above until teardown, and only publish a failure after a safe drain.
+    if (transfer.task.relay_slot_count) {
+        transfer.task.ingress.reset();
+        transfer.endMetrics();
+        pending.relay.emplace(std::move(transfer.task));
+    }
+    std::lock_guard<std::mutex> lk(pending_cleanups_mu_);
+    pending_cleanups_.push_back(std::move(pending));
+    has_pending_cleanups_.store(true, std::memory_order_relaxed);
+}
+
+Status ProxyManager::startTransfer(Transfer& transfer) {
+    using StageState = Transfer::StageState;
+    auto& task = transfer.task;
+    auto* cache = &transfer.cache;
+    auto& chunks = transfer.chunks;
     auto& request = task.native->request;
-    auto server_addr = task.params[0];
+    const auto& server_addr = task.params[0];
     bool local_staging = !task.params[1].empty();
     bool remote_staging = !task.params[2].empty();
-    const auto* relay = task.relay_slots.empty() ? nullptr : task.native;
+    const auto* relay = task.relay_slot_count ? task.native : nullptr;
     const size_t kStageBuffers =
-        relay ? task.relay_slots.size()
-              : std::min(chunk_count_, static_cast<size_t>(16));
-    uint64_t local_stage_buffer[kStageBuffers],
-        remote_stage_buffer[kStageBuffers];
+        relay ? task.relay_slot_count
+              : std::min(chunk_count_, Transfer::kMaxBuffers);
+    std::array<uint64_t, Transfer::kMaxBuffers> local_stage_buffer,
+        remote_stage_buffer;
     if (local_staging) {
         for (size_t i = 0; i < kStageBuffers; ++i) {
             if (relay) {
                 local_stage_buffer[i] = task.relay_slots[i];
-                cache->local_stage_buffers.emplace(std::to_string(i),
-                                                   task.relay_slots[i]);
+                if (!task.relay_shard)
+                    cache->local_stage_buffers.emplace(std::to_string(i),
+                                                       task.relay_slots[i]);
                 continue;
             }
             local_stage_buffer[i] =
@@ -620,191 +974,128 @@ Status ProxyManager::transferEventLoop(
         }
     }
 
-    enum class StageState {
-        PRE,
-        CROSS,
-        POST,
-        INFLIGHT,
-        FINISH,
-        FAILED,
-        INFLIGHT_REMOTE
-    };
-
-    struct Chunk {
-        size_t offset;
-        size_t length;
-        uint64_t local_buf;
-        uint64_t remote_buf;
-        StageState prev_state;
-        StageState state;
-        BatchID batch;
-    };
-
-    std::queue<size_t> event_queue;
-    std::vector<Chunk> chunks;
-    std::unordered_set<uint64_t> local_locked;
-    std::unordered_set<uint64_t> remote_locked;
-
-    for (size_t offset = 0; offset < request.length; offset += chunk_size_) {
-        size_t id = chunks.size();
-        Chunk chunk{offset,
-                    std::min(chunk_size_, request.length - offset),
-                    local_staging ? local_stage_buffer[id % kStageBuffers]
-                                  : (uint64_t)request.source + offset,
-                    remote_staging ? remote_stage_buffer[id % kStageBuffers]
-                                   : request.target_offset + offset,
-                    StageState::PRE,
-                    StageState::PRE,
-                    0};
+    const size_t staged_bytes = relay ? task.relay_bytes : request.length;
+    chunks.reserve(staged_bytes / chunk_size_ +
+                   (staged_bytes % chunk_size_ != 0) +
+                   (staged_bytes < request.length));
+    for (size_t offset = 0; offset < staged_bytes; offset += chunk_size_) {
+        const auto slot = chunks.size() % kStageBuffers;
+        Transfer::Chunk chunk{offset,
+                              std::min(chunk_size_, staged_bytes - offset),
+                              local_staging ? local_stage_buffer[slot]
+                                            : (uint64_t)request.source + offset,
+                              remote_staging ? remote_stage_buffer[slot]
+                                             : request.target_offset + offset,
+                              StageState::PRE,
+                              StageState::PRE,
+                              0,
+                              slot};
         chunks.push_back(chunk);
     }
 
-    for (size_t i = 0; i < chunks.size(); ++i) event_queue.push(i);
-    std::vector<std::shared_ptr<internal::RemoteStageOperation>>
-        remote_operations(chunks.size());
-    auto drain_batch = [&](BatchID batch) {
-        TransferStatus xfer_status;
-        auto status = impl_->progressBatch(batch, xfer_status);
-        if (!status.ok()) {
-            LOG(ERROR) << "Failed to poll in-flight staging batch: " << status;
-            impl_->freeBatch(batch);
-            return false;
-        }
-        auto free_status = impl_->freeBatch(batch);
-        if (!free_status.ok()) {
-            LOG(WARNING) << "Failed to free drained staging batch: "
-                         << free_status;
-        }
-        return xfer_status.s != PENDING;
-    };
-    auto cleanup_inflight = [&]() {
-        bool all_drained = true;
-        for (auto& chunk : chunks) {
-            if (!chunk.batch) continue;
-            Batch* bptr = nullptr;
-            auto retain_status = impl_->retainBatch(chunk.batch, bptr);
-            if (drain_batch(chunk.batch)) {
-                if (retain_status.ok() && bptr) {
-                    impl_->releaseBatch(bptr);
-                }
-                chunk.batch = 0;
-            } else {
-                all_drained = false;
-                if (retain_status.ok() && bptr) {
-                    undrained_batches.push_back(chunk.batch);
-                }
-            }
-        }
-        if (!internal::pollRemoteOperations(remote_operations)) {
-            all_drained = false;
-            for (auto& operation : remote_operations) {
-                if (operation) {
-                    undrained_remote_operations.push_back(std::move(operation));
-                }
-            }
-            remote_operations.clear();
-        }
-        return all_drained;
-    };
+    // Keep both legs under the original physical owner's completion,
+    // cleanup and failure semantics. No additional public task or alias.
+    const bool partial = staged_bytes < request.length;
+    if (partial) {
+        chunks.push_back(
+            {staged_bytes, request.length - staged_bytes,
+             reinterpret_cast<uint64_t>(request.source) + staged_bytes,
+             request.target_offset + staged_bytes, StageState::DIRECT,
+             StageState::DIRECT, 0});
+    }
+    transfer.pending.resize(chunks.size());
+    std::iota(transfer.pending.begin(), transfer.pending.end(), size_t{0});
+    if (remote_staging) transfer.remote_operations.resize(chunks.size());
+    return Status::OK();
+}
 
-    // The loop below can leave through the CHECK_STATUS on progressBatch or
-    // through the FAILED branch, which only drains the queue. Either way the
-    // chunks still in flight own a batch that nobody would free.
-    struct PendingBatches {
-        TransferEngineImpl* impl;
-        std::vector<Chunk>& chunks;
-        ~PendingBatches() {
-            for (auto& chunk : chunks) {
-                if (!chunk.batch) continue;
-                auto status = impl->freeBatch(chunk.batch);
-                if (!status.ok())
-                    LOG(WARNING)
-                        << "failed to free chunk batch: " << status.ToString();
-                chunk.batch = 0;
-            }
-        }
-    } pending_batches{impl_, chunks};
-
-    // An in-flight chunk goes straight back on the queue, so this loop spins
-    // with nothing to do -- and the INFLIGHT case takes progress_mutex_ every
-    // pass. Back off only after a whole sweep advanced no chunk, so a queue
-    // that is progressing still runs at full speed.
-    size_t sweep_remaining = event_queue.size();
-    bool swept_progress = false;
-    uint64_t idle_sweeps = 0;
-
-    while (!event_queue.empty()) {
-        if (!running_.load(std::memory_order_acquire)) {
-            buffers_safe_to_release = cleanup_inflight();
+Status ProxyManager::advanceTransfer(Transfer& transfer, bool& progressed) {
+    using StageState = Transfer::StageState;
+    auto& task = transfer.task;
+    const auto& request = task.native->request;
+    const auto& server_addr = task.params[0];
+    const bool local_staging = !task.params[1].empty();
+    const bool remote_staging = !task.params[2].empty();
+    const auto* relay = task.relay_slot_count ? task.native : nullptr;
+    const bool partial = relay && task.relay_bytes < request.length;
+    auto& chunks = transfer.chunks;
+    auto& local_locked = transfer.local_locked;
+    auto& remote_locked = transfer.remote_locked;
+    auto& remote_operations = transfer.remote_operations;
+    size_t remaining = 0;
+    for (const auto id : transfer.pending) {
+        if (!running_.load(std::memory_order_acquire))
             return Status::InternalError("Proxy manager is shutting down");
-        }
-        auto id = event_queue.front();
         auto& chunk = chunks[id];
         const auto state_before = chunk.state;
-        event_queue.pop();
         switch (chunk.state) {
+            case StageState::DIRECT: {
+                TaskInfo direct;
+                direct.device_mask = task.direct_mask;
+                direct.qp_pool = relay->qp_pool;
+                chunk.batch =
+                    submitCrossStage(request, chunk.local_buf, chunk.remote_buf,
+                                     chunk.length, &direct);
+                chunk.state =
+                    chunk.batch ? StageState::INFLIGHT : StageState::FAILED;
+                break;
+            }
             case StageState::PRE: {
                 if (request.opcode == Request::WRITE && local_staging) {
-                    if (local_locked.count(chunk.local_buf)) {
-                        event_queue.push(id);
+                    if (local_locked[chunk.slot]) {
                         break;
                     }
-                    local_locked.insert(chunk.local_buf);
+                    local_locked[chunk.slot] = true;
                     chunk.batch = submitLocalStage(request, chunk.local_buf,
                                                    chunk.length, chunk.offset);
                     if (!chunk.batch) {
                         chunk.state = StageState::FAILED;
-                        event_queue.push(id);
                         break;
                     }
                     chunk.prev_state = chunk.state;
                     chunk.state = StageState::INFLIGHT;
-                    event_queue.push(id);
                 } else if (request.opcode == Request::READ && remote_staging) {
-                    if (remote_locked.count(chunk.remote_buf)) {
-                        event_queue.push(id);
+                    if (remote_locked[chunk.slot]) {
                         break;
                     }
-                    remote_locked.insert(chunk.remote_buf);
+                    remote_locked[chunk.slot] = true;
                     submitRemoteStage(server_addr, request, chunk.remote_buf,
                                       chunk.length, chunk.offset,
                                       remote_operations[id]);
                     chunk.prev_state = chunk.state;
                     chunk.state = StageState::INFLIGHT_REMOTE;
-                    event_queue.push(id);
                 } else {
                     chunk.state = StageState::CROSS;
-                    event_queue.push(id);
                 }
                 break;
             }
 
             case StageState::CROSS: {
                 if (request.opcode == Request::READ && local_staging) {
-                    if (local_locked.count(chunk.local_buf)) {
-                        event_queue.push(id);
+                    if (local_locked[chunk.slot]) {
                         break;
                     }
-                    local_locked.insert(chunk.local_buf);
+                    local_locked[chunk.slot] = true;
                 }
                 if (request.opcode == Request::WRITE && remote_staging) {
-                    if (remote_locked.count(chunk.remote_buf)) {
-                        event_queue.push(id);
+                    if (remote_locked[chunk.slot]) {
                         break;
                     }
-                    remote_locked.insert(chunk.remote_buf);
+                    remote_locked[chunk.slot] = true;
                 }
+                // Pending describes only unissued proxy work. From here
+                // RDMA owns the charge, even if it reroutes a failed slice.
+                if (task.ingress) task.ingress->handoff(chunk.length);
+                if (transfer.counters) chunk.issued = Transfer::Clock::now();
                 chunk.batch =
                     submitCrossStage(request, chunk.local_buf, chunk.remote_buf,
                                      chunk.length, relay);
                 if (!chunk.batch) {
                     chunk.state = StageState::FAILED;
-                    event_queue.push(id);
                     break;
                 }
                 chunk.prev_state = chunk.state;
                 chunk.state = StageState::INFLIGHT;
-                event_queue.push(id);
                 break;
             }
 
@@ -815,14 +1106,14 @@ Status ProxyManager::transferEventLoop(
                                       remote_operations[id]);
                     chunk.prev_state = chunk.state;
                     chunk.state = StageState::INFLIGHT_REMOTE;
-                    event_queue.push(id);
                 } else if (request.opcode == Request::READ && local_staging) {
+                    if (transfer.counters)
+                        chunk.issued = Transfer::Clock::now();
 #ifdef USE_CUDA
                     if (task.flush_relay &&
                         !NVLinkTransport::flushRelayWrites(chunk.local_buf)
                              .ok()) {
                         chunk.state = StageState::FAILED;
-                        event_queue.push(id);
                         break;
                     }
 #endif
@@ -831,12 +1122,10 @@ Status ProxyManager::transferEventLoop(
                                          chunk.offset, relay);
                     if (!chunk.batch) {
                         chunk.state = StageState::FAILED;
-                        event_queue.push(id);
                         break;
                     }
                     chunk.prev_state = chunk.state;
                     chunk.state = StageState::INFLIGHT;
-                    event_queue.push(id);
                 } else {
                     // No staging needed, mark as finished
                     chunk.state = StageState::FINISH;
@@ -847,29 +1136,45 @@ Status ProxyManager::transferEventLoop(
             case StageState::INFLIGHT: {
                 TransferStatus xfer_status;
                 auto status = impl_->progressBatch(chunk.batch, xfer_status);
-                if (!status.ok()) {
-                    buffers_safe_to_release = cleanup_inflight();
-                    return status;
-                }
+                if (!status.ok()) return status;
                 if (xfer_status.s == PENDING) {
-                    event_queue.push(id);
                     break;
                 }
+                if (transfer.counters &&
+                    chunk.prev_state != StageState::DIRECT) {
+                    auto& counter = chunk.prev_state == StageState::CROSS
+                                        ? transfer.counters->first_hop_ns
+                                        : transfer.counters->second_hop_ns;
+                    counter.fetch_add(
+                        Transfer::nanos(Transfer::Clock::now() - chunk.issued),
+                        std::memory_order_relaxed);
+                }
                 if (xfer_status.s == COMPLETED) {
-                    if (chunk.prev_state == StageState::PRE)
+                    if (chunk.prev_state == StageState::DIRECT) {
+                        task.adaptive->destination->direct_bytes.fetch_sub(
+                            task.direct_pending, std::memory_order_relaxed);
+                        task.direct_pending = 0;
+                        if (relay->relay_observation)
+                            relay->relay_observation->direct_end =
+                                std::chrono::steady_clock::now();
+                        chunk.state = StageState::FINISH;
+                    } else if (chunk.prev_state == StageState::PRE)
                         chunk.state = StageState::CROSS;
                     else if (chunk.prev_state == StageState::CROSS) {
                         chunk.state = StageState::POST;
                         if (request.opcode == Request::WRITE && local_staging)
-                            local_locked.erase(chunk.local_buf);
+                            local_locked[chunk.slot] = false;
                         if (request.opcode == Request::READ && remote_staging)
-                            remote_locked.erase(chunk.remote_buf);
+                            remote_locked[chunk.slot] = false;
                     } else if (chunk.prev_state == StageState::POST) {
+                        if (partial && relay->relay_observation)
+                            relay->relay_observation->relay_end =
+                                std::chrono::steady_clock::now();
                         chunk.state = StageState::FINISH;
                         if (request.opcode == Request::READ && local_staging)
-                            local_locked.erase(chunk.local_buf);
+                            local_locked[chunk.slot] = false;
                         if (request.opcode == Request::WRITE && remote_staging)
-                            remote_locked.erase(chunk.remote_buf);
+                            remote_locked[chunk.slot] = false;
                     }
                     impl_->freeBatch(chunk.batch);
                     chunk.batch = 0;
@@ -878,70 +1183,51 @@ Status ProxyManager::transferEventLoop(
                     impl_->freeBatch(chunk.batch);
                     chunk.batch = 0;
                 }
-                event_queue.push(id);
                 break;
             }
 
-            case StageState::FINISH: {
+            case StageState::FINISH:
+            case StageState::FAILED:
                 break;
-            }
-
-            case StageState::FAILED: {
-                buffers_safe_to_release = cleanup_inflight();
-                return Status::InternalError(
-                    "Proxy event loop in failed state");
-            }
 
             case StageState::INFLIGHT_REMOTE: {
                 auto& operation = remote_operations[id];
                 if (!operation) {
                     chunk.state = StageState::FAILED;
-                    event_queue.push(id);
                     break;
                 }
                 auto result = operation->tryTakeResult();
                 if (result) {
                     if (!result->confirmed) {
                         chunk.state = StageState::FAILED;
-                        event_queue.push(id);
                         break;
                     }
                     operation.reset();
                     if (!result->status.ok()) {
                         chunk.state = StageState::FAILED;
-                        event_queue.push(id);
                         break;
                     }
                     if (chunk.prev_state == StageState::PRE) {
                         chunk.state = StageState::CROSS;
-                        event_queue.push(id);
                     } else if (chunk.prev_state == StageState::POST) {
                         chunk.state = StageState::FINISH;
                         if (request.opcode == Request::WRITE &&
                             remote_staging) {
-                            remote_locked.erase(chunk.remote_buf);
+                            remote_locked[chunk.slot] = false;
                         }
-                        event_queue.push(id);
                     }
-                } else {
-                    event_queue.push(id);
                 }
                 break;
             }
         }
 
-        if (chunk.state != state_before) swept_progress = true;
-        if (sweep_remaining > 0) --sweep_remaining;
-        if (sweep_remaining == 0) {
-            if (swept_progress)
-                idle_sweeps = 0;
-            else
-                waitBeforeNextPoll(idle_sweeps++);
-            swept_progress = false;
-            sweep_remaining = event_queue.size();
-        }
+        if (chunk.state != state_before) progressed = true;
+        if (chunk.state == StageState::FAILED)
+            return Status::InternalError("Proxy transfer failed");
+        if (chunk.state != StageState::FINISH)
+            transfer.pending[remaining++] = id;
     }
-
+    transfer.pending.resize(remaining);
     return Status::OK();
 }
 

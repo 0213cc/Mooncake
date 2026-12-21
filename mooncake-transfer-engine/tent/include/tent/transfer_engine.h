@@ -364,6 +364,9 @@ class TransferEngine {
 
     Status getNicLoadStats(std::vector<NicLoadStats>& stats) const;
 
+    // One cumulative snapshot per enabled bandwidth relay policy.
+    std::vector<RelayStats> getRelayStats() const;
+
    private:
     Status submitTransferRequiringPostSubmitCancellation(
         BatchID batch_id, const std::vector<Request>& request_list);

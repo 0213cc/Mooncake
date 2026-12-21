@@ -43,6 +43,9 @@
 #include "tent/metrics/tent_metrics.h"
 #include "tent/metrics/config_loader.h"
 #include "tent/transport/hp_tcp/hp_tcp_protocol.h"
+#ifdef USE_CUDA
+#include "tent/platform/cuda_utils.h"
+#endif
 #ifdef USE_XPU
 #include "tent/transport/xpu/xpu_transport.h"
 #endif
@@ -394,6 +397,28 @@ Status TransferEngineImpl::construct() {
             : 1;
     CHECK_STATUS(getRpcServerThreadsFromConfig(*conf_, rpc_threads_default,
                                                rpc_server_threads));
+    // Execution depth is a bootstrap setting shared by all relay rules.
+    // Reject bad numeric types before allocating an arena or starting workers.
+    const auto depth = conf_->get<json>("staging/relay_depth", 1);
+    const auto chunks =
+        conf_->get<json>("staging/chunk_count", ProxyManager::kChunkCount);
+    const auto metrics = conf_->get<json>("staging/relay_metrics", false);
+    const auto positive = [](const json& n) {
+        return n.is_number_integer() && n > 0;
+    };
+    if (!positive(chunks) ||
+        chunks.get<uint64_t>() >
+            std::numeric_limits<size_t>::max() / ProxyManager::kChunkSize)
+        return Status::InvalidArgument("Invalid staging/chunk_count" LOC_MARK);
+    const auto chunk_count = chunks.get<size_t>();
+    if (!positive(depth) ||
+        depth.get<uint64_t>() > chunk_count / ProxyManager::kShards)
+        return Status::InvalidArgument(
+            "staging/relay_depth must be a positive integer with at least "
+            "one staging chunk per concurrent relay READ" LOC_MARK);
+    if (!metrics.is_boolean())
+        return Status::InvalidArgument(
+            "staging/relay_metrics must be boolean" LOC_MARK);
     merge_requests_ = conf_->get("merge_requests", true);
     notify_rpc_fallback_ = conf_->get("notification/rpc_fallback", true);
     enable_progress_worker_ = conf_->get("enable_progress_worker", false);
@@ -509,7 +534,9 @@ Status TransferEngineImpl::construct() {
         }
     }
 
-    staging_proxy_ = std::make_unique<ProxyManager>(this);
+    staging_proxy_ = std::make_unique<ProxyManager>(
+        this, ProxyManager::kChunkSize, chunk_count, depth.get<size_t>(),
+        metrics.get<bool>());
 
     if (runtime_queue_config_.limits.deadline_aware &&
         runtime_queue_config_.limits.mlu_local_threshold > 0.0) {
@@ -615,6 +642,9 @@ Status TransferEngineImpl::deconstruct() {
     // Destroy staging_proxy_ first: its destructor calls back into
     // unregisterLocalMemory/freeLocalMemory, which require
     // local_segment_tracker_ and metadata_ to be alive.
+    // Final child frees may sweep other pending staging parents.
+    // Keep the proxy reachable from pollTaskStatus during the drain.
+    if (staging_proxy_) staging_proxy_->deconstruct();
     staging_proxy_.reset();
 
     if (local_segment_tracker_) {
@@ -1814,6 +1844,8 @@ struct TransferEngineImpl::PreparedSubmit {
         std::vector<size_t> derived_task_ids;
         Request request{};
         SelectionResult route{};
+        uint64_t adaptive_bytes{0};
+        std::shared_ptr<RelayObservation> relay_observation;
         bool staging{false};
         std::vector<std::string> staging_params;
     };
@@ -1822,6 +1854,7 @@ struct TransferEngineImpl::PreparedSubmit {
     LogicalTransferRuntimePolicy runtime_policy;
     bool require_post_submit_cancellation{false};
     bool allow_gpu_read_relay{false};
+    bool has_adaptive_relay{false};
     std::vector<Task> tasks;
     std::vector<Owner> owners;
 };
@@ -2324,6 +2357,8 @@ Status TransferEngineImpl::prepareSubmit(
         owner.request = request;
         owner.route =
             fixed_route ? *fixed_route : resolveTransport(owner.request, 0);
+        if (owner.route.gpu_read_relay && owner.route.gpu_read_relay->adaptive)
+            prepared.has_adaptive_relay = true;
         if (require_post_submit_cancellation) {
             const auto type = owner.route.transport;
             if (type == UNSPEC || type < 0 ||
@@ -2365,6 +2400,38 @@ Status TransferEngineImpl::prepareSubmit(
                                   request_list[public_task_index].length});
     }
     return Status::OK();
+}
+
+void TransferEngineImpl::planAdaptiveRelays(PreparedSubmit& prepared) {
+#ifdef USE_CUDA
+    std::unordered_map<const AdaptiveRelayPolicy*,
+                       std::vector<PreparedSubmit::Owner*>>
+        groups;
+    for (auto& owner : prepared.owners) {
+        auto& relay = owner.route.gpu_read_relay;
+        if (!relay || !relay->adaptive) continue;
+        if (!owner.request.length ||
+            getCudaDeviceForPtr(owner.request.source) != relay->destination) {
+            relay.reset();
+            continue;
+        }
+        groups[relay->adaptive.get()].push_back(&owner);
+    }
+    for (auto& entry : groups) {
+        auto& owners = entry.second;
+        std::vector<uint64_t> lengths;
+        lengths.reserve(owners.size());
+        for (const auto* owner : owners)
+            lengths.push_back(owner->request.length);
+        const auto plan = staging_proxy_->planGpuReadRelay(
+            *owners.front()->route.gpu_read_relay, lengths);
+        for (size_t index = 0; index < owners.size(); ++index) {
+            owners[index]->adaptive_bytes =
+                plan.viaBytes(index, lengths[index]);
+            owners[index]->relay_observation = plan.observation;
+        }
+    }
+#endif
 }
 
 uint64_t TransferEngineImpl::nextBatchToken() { return next_batch_token_++; }
@@ -2423,6 +2490,7 @@ Status TransferEngineImpl::commitPreparedSubmit(
         task.runtime_policy = prepared.runtime_policy;
         task.status = PENDING;
         task.request = merged_request;
+        task.relay_observation = owner.relay_observation;
         task.public_length = task_plan.public_length;
         task.staging = false;
         task.start_time =
@@ -2441,8 +2509,10 @@ Status TransferEngineImpl::commitPreparedSubmit(
         }
 
         if (prepared.allow_gpu_read_relay && owner.route.gpu_read_relay &&
-            staging_proxy_->trySubmitGpuReadRelay(
-                &task, (BatchID)batch, *owner.route.gpu_read_relay)) {
+            (!owner.route.gpu_read_relay->adaptive || owner.adaptive_bytes) &&
+            staging_proxy_->trySubmitGpuReadRelay(&task, (BatchID)batch,
+                                                  *owner.route.gpu_read_relay,
+                                                  owner.adaptive_bytes)) {
             task.post_time = std::chrono::steady_clock::now();
             merged_task_id_map[merged_task_id] = task;
             continue;
@@ -2481,6 +2551,10 @@ Status TransferEngineImpl::commitPreparedSubmit(
 
         task.sub_task_id = -1;
         task.derived = false;
+        if (prepared.allow_gpu_read_relay && owner.route.gpu_read_relay &&
+            owner.route.gpu_read_relay->adaptive)
+            task.direct_load =
+                owner.route.gpu_read_relay->adaptive->destination;
         physical_task_id_list[task.type].push_back(task_id);
         public_tasks_by_physical_owner[task_id].push_back(task_id);
         merged_task_id_map[merged_task_id] = task;
@@ -2645,6 +2719,7 @@ Status TransferEngineImpl::enqueuePreparedSubmit(Batch* batch,
         task.runtime_policy = prepared.runtime_policy;
         task.status = PENDING;
         task.request = owner.request;
+        task.relay_observation = owner.relay_observation;
         task.public_length = task_plan.public_length;
         task.staging = false;
         task.start_time = prepared.submit_time;
@@ -2661,6 +2736,7 @@ Status TransferEngineImpl::enqueuePreparedSubmit(Batch* batch,
         queued.owner_task_id = prepared.owners[i].owner_task_id;
         queued.byte_charge = prepared.owners[i].request.length;
         queued.allow_gpu_read_relay = prepared.allow_gpu_read_relay;
+        queued.adaptive_bytes = prepared.owners[i].adaptive_bytes;
         queued.public_task_ids.push_back(prepared.owners[i].owner_task_id);
         queued.public_task_ids.insert(
             queued.public_task_ids.end(),
@@ -2798,8 +2874,10 @@ Status TransferEngineImpl::dispatchQueuedOwner(QueueOwnerId owner_id) {
     }
 
     if (queued.allow_gpu_read_relay && route.gpu_read_relay &&
+        (!route.gpu_read_relay->adaptive || queued.adaptive_bytes) &&
         staging_proxy_->trySubmitGpuReadRelay(&task, (BatchID)batch,
-                                              *route.gpu_read_relay)) {
+                                              *route.gpu_read_relay,
+                                              queued.adaptive_bytes)) {
         task.post_time = std::chrono::steady_clock::now();
         return markQueuedOwnerSubmitted(owner_id);
     }
@@ -2839,6 +2917,9 @@ Status TransferEngineImpl::dispatchQueuedOwner(QueueOwnerId owner_id) {
         if (task.type == RDMA) sub_batch->qp_pool = task.qp_pool;
     }
     task.sub_task_id = sub_batch->size();
+    if (queued.allow_gpu_read_relay && route.gpu_read_relay &&
+        route.gpu_read_relay->adaptive)
+        task.direct_load = route.gpu_read_relay->adaptive->destination;
     startTransportAttempt(task, task.type, std::chrono::steady_clock::now());
     auto status = transport->submitTransferTasks(sub_batch, {task.request});
     if (!status.ok()) {
@@ -2969,6 +3050,8 @@ Status TransferEngineImpl::submitTransfer(
                                    fixed_route));
         prepared.allow_gpu_read_relay = owner_kind == QueueOwnerKind::User &&
                                         !require_post_submit_cancellation;
+        if (prepared.allow_gpu_read_relay && prepared.has_adaptive_relay)
+            planAdaptiveRelays(prepared);
 
         if (!fixed_route && shouldQueueSubmit(prepared, owner_kind)) {
             CHECK_STATUS(
@@ -3297,9 +3380,9 @@ Status TransferEngineImpl::pollTaskStatus(Batch* batch, size_t task_id,
     if (!transport || !sub_batch) {
         return Status::InvalidArgument("Transport not available" LOC_MARK);
     }
-    // HP TCP classifies transport errors using the terminal output. Other
-    // transports retain their existing error-output contract.
-    if (task.type == HP_TCP) task_status = {PENDING, 0};
+    // Both TCP variants inspect the output on errors. A poll can fail
+    // before writing it, including while draining a staged transfer.
+    if (task.type == TCP || task.type == HP_TCP) task_status = {PENDING, 0};
     Status result =
         transport->getTransferStatus(sub_batch, task.sub_task_id, task_status);
     if (task.type == TCP && task_status.s == FAILED &&
@@ -3364,6 +3447,9 @@ void TransferEngineImpl::updateTaskStatusAfterPoll(Batch* batch, size_t task_id,
                                                    bool allow_failover) {
     auto& task = batch->task_list[task_id];
     task.status = task_status.s;
+    if (task.direct_load && task_status.s != PENDING)
+        finishTransportAttempt(task, task_status.s,
+                               std::chrono::steady_clock::now());
     // First-failure attribution: a terminal failure observed by polling marks
     // the poll stage. Submit-stage failures were already marked at their
     // origin and are not overwritten (a poll failure followed by a rejected
@@ -3755,6 +3841,20 @@ Status TransferEngineImpl::progressBatch(BatchID batch_id,
     return getBatchStatus(batch_id, overall_status, true);
 }
 
+std::vector<RelayStats> TransferEngineImpl::getRelayStats() const {
+    if (!transport_selector_) return {};
+    auto stats = transport_selector_->getRelayStats();
+    if (staging_proxy_) {
+        for (auto& entry : stats) {
+            entry.proxy_workers = ProxyManager::kShards;
+            entry.relay_depth = staging_proxy_->relayDepth();
+            entry.staging_chunks = staging_proxy_->chunkCount();
+            entry.relay_metrics = staging_proxy_->relayMetrics();
+        }
+    }
+    return stats;
+}
+
 Status TransferEngineImpl::getNicLoadStats(
     std::vector<NicLoadStats>& stats) const {
     stats.clear();
@@ -3879,6 +3979,14 @@ Status TransferEngineImpl::unlockStageBuffer(uint64_t addr) {
 void TransferEngineImpl::recordTaskCompletionMetrics(
     TaskInfo& task, TransferStatusEnum prev_status,
     TransferStatusEnum new_status) {
+    if (task.relay_observation && !task.derived && prev_status == PENDING &&
+        new_status != PENDING) {
+        auto observation = std::move(task.relay_observation);
+        if (new_status == COMPLETED && !task.failover_count &&
+            !task.metadata_refresh_retry_count)
+            observation->complete(task.staging,
+                                  std::chrono::steady_clock::now());
+    }
 #if TENT_METRICS_ENABLED
     if (prev_status == PENDING && new_status != PENDING && !task.derived) {
         auto end_time = std::chrono::steady_clock::now();
@@ -4009,6 +4117,9 @@ void TransferEngineImpl::startTransportAttempt(
     // task.type is overwritten by failover before finishTransportAttempt().
     task.attempt_type = type;
     task.attempt_active = true;
+    if (task.direct_load)
+        task.direct_load->direct_bytes.fetch_add(task.request.length,
+                                                 std::memory_order_relaxed);
 #if TENT_METRICS_ENABLED
     TentMetrics::instance().recordTransportAttemptStarted(type,
                                                           task.request.opcode);
@@ -4023,6 +4134,11 @@ void TransferEngineImpl::finishTransportAttempt(
     std::chrono::steady_clock::time_point end_time) {
     if (!task.attempt_active) return;
     task.attempt_active = false;
+    if (task.direct_load) {
+        task.direct_load->direct_bytes.fetch_sub(task.request.length,
+                                                 std::memory_order_relaxed);
+        task.direct_load.reset();
+    }
 #if TENT_METRICS_ENABLED
     // Decrement before the early return below so the in-flight gauge stays
     // symmetric with recordInflightAttemptStarted() for every attempt that

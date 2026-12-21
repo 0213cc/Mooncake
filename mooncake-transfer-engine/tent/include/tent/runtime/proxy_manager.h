@@ -15,13 +15,24 @@
 #ifndef PROXY_MANAGER_H_
 #define PROXY_MANAGER_H_
 
+#include <algorithm>
+#include <array>
+#include <atomic>
 #include <chrono>
+#include <condition_variable>
 #include <memory>
+#include <mutex>
+#include <optional>
+#include <queue>
 #include <shared_mutex>
+#include <thread>
+#include <unordered_map>
+#include <vector>
 
 #include "tent/common/types.h"
 #include "tent/common/status.h"
 
+#include "tent/runtime/adaptive_relay.h"
 #include "tent/runtime/transport.h"
 
 // Beta version -- use with own risk
@@ -32,6 +43,7 @@ class TransferEngineImpl;
 class TaskInfo;
 struct StageBufferCache;
 struct GpuReadRelay;
+struct AdaptiveRelayPolicy;
 namespace internal {
 class RemoteStageOperation;
 }
@@ -40,11 +52,22 @@ struct StagingTask {
     TaskInfo* native{nullptr};
     BatchID batch{0};
     std::vector<std::string> params;
-    std::vector<uint64_t> relay_slots;
+    // Count the claim at admission. Bandwidth READs only get exclusive
+    // DMA addresses at dequeue, one block or two for a long prefix.
+    std::array<uint64_t, 2> relay_slots{};
+    size_t relay_slot_count{0};
+    std::optional<size_t> relay_shard;
+    std::chrono::steady_clock::time_point enqueued{};
     bool flush_relay{false};
+    uint64_t relay_bytes{0};
+    uint64_t direct_mask{~0ULL};
+    uint64_t direct_pending{0};
+    std::shared_ptr<RelayReservation> ingress;
+    std::shared_ptr<const AdaptiveRelayPolicy> adaptive{};
 };
 
 class ProxyManager {
+    friend class ProxyManagerTestPeer;
     struct StageBuffers {
         void* chunks;
         std::atomic_flag* bitmap;
@@ -53,11 +76,19 @@ class ProxyManager {
     };
 
    public:
+    static constexpr size_t kShards = 8;
+    static constexpr size_t kChunkSize = 4 * 1024 * 1024;
+    static constexpr size_t kChunkCount = 64;
     explicit ProxyManager(TransferEngineImpl* impl,
-                          size_t chunk_size = 4 * 1024 * 1024,
-                          size_t chunk_count = 64);
+                          size_t chunk_size = kChunkSize,
+                          size_t chunk_count = kChunkCount,
+                          size_t relay_depth = 1, bool relay_metrics = false);
 
     ~ProxyManager();
+
+    size_t relayDepth() const { return relay_depth_; }
+    size_t chunkCount() const { return chunk_count_; }
+    bool relayMetrics() const { return relay_metrics_; }
 
     Status deconstruct();
 
@@ -65,7 +96,10 @@ class ProxyManager {
                   const std::vector<std::string>& params);
 
     bool trySubmitGpuReadRelay(TaskInfo* task, BatchID batch,
-                               const GpuReadRelay& relay);
+                               const GpuReadRelay& relay, uint64_t via_bytes);
+
+    AdaptiveRelayPolicy::Plan planGpuReadRelay(
+        const GpuReadRelay& relay, const std::vector<uint64_t>& lengths) const;
 
     Status getStatus(TaskInfo* task, TransferStatus& task_status);
 
@@ -75,17 +109,25 @@ class ProxyManager {
     Status unpinStageBuffer(uint64_t addr);
 
    private:
+    struct Transfer;
     void runner(size_t id);
-
     void enqueue(StagingTask task);
 
-    Status transferEventLoop(
-        StagingTask& task, StageBufferCache* cache,
-        bool& buffers_safe_to_release, std::vector<BatchID>& undrained_batches,
-        std::vector<std::shared_ptr<internal::RemoteStageOperation>>&
-            undrained_remote_operations);
+    bool borrowRelaySlots(StagingTask& task, uint64_t& registration_addr);
+    void returnRelaySlots(const StagingTask& task);
+    void assignRelaySlots(StagingTask& task);
+
+    Status startTransfer(Transfer& transfer);
+    Status advanceTransfer(Transfer& transfer, bool& progressed);
+    bool drainTransfer(Transfer& transfer);
+    void deferTransfer(Transfer& transfer);
+    void finishTransfer(StagingTask& task, bool success);
+    void retireTransfer(Transfer& transfer);
+    void discardQueued(StagingTask& task);
 
     Status transferSync(StagingTask& task, StageBufferCache* cache);
+
+    RelayIngress relayIngress(const GpuReadRelay& relay) const;
 
     Status allocateStageBuffers(const std::string& location);
 
@@ -120,6 +162,8 @@ class ProxyManager {
 
    private:
     struct PendingBufferCleanup {
+        // A relay parent remains pending until the last child drains.
+        std::optional<StagingTask> relay;
         std::vector<uint64_t> local_addrs;
         std::vector<std::pair<std::string, uint64_t>> remote_addrs;
         std::vector<BatchID> batches;
@@ -129,6 +173,8 @@ class ProxyManager {
 
     const size_t chunk_size_;
     const size_t chunk_count_;
+    const size_t relay_depth_;
+    const bool relay_metrics_;
     TransferEngineImpl* impl_;
     // How long deconstruct() waits for in-flight staging batches to reach a
     // terminal state before handing the survivors to the engine for deferred
@@ -141,18 +187,31 @@ class ProxyManager {
     // via StageBufferCache and by the RPC thread via Pin/Unpin.
     mutable std::shared_mutex stage_buffers_mutex_;
     std::unordered_map<std::string, StageBuffers> stage_buffers_;
-    std::recursive_mutex stage_buffers_mu_;
     std::vector<PendingBufferCleanup> pending_cleanups_;
     std::mutex pending_cleanups_mu_;
     std::atomic<bool> has_pending_cleanups_{false};
     std::atomic<bool> running_;
+    struct RelaySlots {
+        // Pinned chunks, including the ones checked out to active READs.
+        // All chunks belong to the same registered arena for this location.
+        uint64_t sample{0};  // Only for checking arena registration.
+        size_t pinned{0};
+        size_t users{0};
+        size_t large_users{0};
+        std::vector<uint64_t> available;
+
+        size_t required(size_t depth) const {
+            return std::min(users, depth) + std::min(large_users, depth);
+        }
+    };
     struct WorkerShard {
         std::thread thread;
         std::mutex mu;
         std::condition_variable cv;
         std::queue<StagingTask> queue;
+        // Protected by mu, including the free list for each location.
+        std::unordered_map<std::string, RelaySlots> relay_buffers;
     };
-    const static size_t kShards = 8;
     std::atomic<size_t> next_relay_shard_{0};
     WorkerShard shards_[kShards];
 };

@@ -121,6 +121,301 @@ TEST(TransportSelectorTest, GpuReadRelayOnlyForSelectedCrossNodeRdmaReads) {
     EXPECT_FALSE(select(enabled).gpu_read_relay);
 }
 
+TEST(TransportSelectorTest, ParsesAdaptiveGpuReadRelaySettings) {
+    auto conf = std::make_shared<Config>();
+    auto rdma = std::make_shared<FakeTransport>(RDMA);
+    rdma->setGpuToDram(true);
+    std::array<std::shared_ptr<Transport>, kSupportedTransportTypes>
+        transports{};
+    transports[RDMA] = rdma;
+    std::vector<TransportType> registered{RDMA};
+    SelectionContext ctx{};
+    ctx.segment_type = SegmentType::Memory;
+    ctx.local_memory_type = MTYPE_CUDA;
+    ctx.remote_memory_type = MTYPE_CPU;
+    ctx.buffer_transports = &registered;
+    ctx.opcode = Request::READ;
+    ctx.same_machine = false;
+
+    const json adaptive = {
+        {"enabled", true},
+        {"direct_bandwidth_bytes_per_sec", 2.0e10},
+        {"relay_bandwidth_bytes_per_sec", 1.5e10},
+        {"startup_latency_us", 250},
+        {"max_inflight_bytes", 1ULL << 30},
+        {"max_inflight_slots", 8},
+        {"margin_us", 40},
+    };
+    const json policy = {
+        {"name", "adaptive-relay"},
+        {"segment_type", "memory"},
+        {"transports", {"rdma"}},
+        {"gpu_read_relay",
+         {{"destination", 0}, {"via", 1}, {"adaptive", adaptive}}},
+    };
+    conf->set("policy", json::array({policy}));
+
+    auto route = TransportSelector(conf).select(ctx, transports);
+    ASSERT_TRUE(route.gpu_read_relay);
+    const auto& settings = route.gpu_read_relay->adaptive;
+    ASSERT_TRUE(settings);
+    EXPECT_DOUBLE_EQ(settings->direct_bandwidth_bytes_per_sec, 2.0e10);
+    EXPECT_DOUBLE_EQ(settings->relay_bandwidth_bytes_per_sec, 1.5e10);
+    EXPECT_EQ(settings->startup_latency_us, 250U);
+    EXPECT_EQ(settings->max_inflight_bytes, 1ULL << 30);
+    EXPECT_EQ(settings->max_inflight_slots, 8U);
+    EXPECT_EQ(settings->margin_us, 40U);
+
+    auto expect_direct = [&](const json& rule) {
+        conf->set("policy", json::array({rule}));
+        const auto result = TransportSelector(conf).select(ctx, transports);
+        EXPECT_EQ(result.transport, RDMA);
+        EXPECT_FALSE(result.gpu_read_relay);
+    };
+    for (const auto& invalid :
+         std::vector<json>{false,
+                           json::object(),
+                           {{"enabled", false}},
+                           {{"enabled", 1}},
+                           {{"max_inflight_slots", 0}},
+                           {{"max_inflight_bytes", -1}},
+                           {{"startup_latency_us", 0.1}},
+                           {{"margin_us", "100"}},
+                           {{"direct_bandwidth_bytes_per_sec", 0}},
+                           {{"relay_bandwidth_bytes_per_sec", nullptr}}}) {
+        auto rule = policy;
+        auto& config = rule["gpu_read_relay"]["adaptive"];
+        if (invalid.is_object() && !invalid.empty())
+            config.update(invalid);
+        else
+            config = invalid;
+        expect_direct(rule);
+    }
+    for (const auto* key : {"max_inflight_bytes", "max_inflight_slots"}) {
+        auto missing = policy;
+        missing["gpu_read_relay"]["adaptive"].erase(key);
+        expect_direct(missing);
+    }
+    auto mixed = policy;
+    mixed["remote_read_percent"] = 100;
+    expect_direct(mixed);
+    auto other = policy;
+    other["name"] = "other";
+    other["gpu_read_relay"]["destination"] = 2;
+    conf->set("policy", json::array({policy, other}));
+    TransportSelector selector(conf);
+    auto first = selector.select(ctx, transports);
+    ctx.policy_name = "other";
+    auto second = selector.select(ctx, transports);
+    ASSERT_TRUE(first.gpu_read_relay && second.gpu_read_relay);
+    EXPECT_EQ(first.gpu_read_relay->adaptive->donor,
+              second.gpu_read_relay->adaptive->donor);
+    EXPECT_NE(first.gpu_read_relay->adaptive->destination,
+              second.gpu_read_relay->adaptive->destination);
+
+    auto profiled = policy;
+    auto& config = profiled["gpu_read_relay"]["adaptive"];
+    config = {{"enabled", true},
+              {"max_inflight_bytes", 1ULL << 30},
+              {"max_inflight_slots", 32},
+              {"queue_profile",
+               {{"version", 1},
+                {"adjust", true},
+                {"page_bytes", 589824},
+                {"direct_us", 25.0},
+                {"shared_us", 5.0},
+                {"relay_us", 20.0},
+                {"initial_reads", {0, 0, 0, 1}}}}};
+    ctx.policy_name.reset();
+    conf->set("policy", json::array({profiled}));
+    const auto parsed = TransportSelector(conf).select(ctx, transports);
+    ASSERT_TRUE(parsed.gpu_read_relay && parsed.gpu_read_relay->adaptive);
+    const auto& profile = parsed.gpu_read_relay->adaptive->queue_profile;
+    ASSERT_TRUE(profile);
+    EXPECT_TRUE(profile->adjust);
+    EXPECT_EQ(profile->initial_reads[3], 1U);
+    EXPECT_DOUBLE_EQ(profile->slope(), 40.0);
+    for (const auto& invalid :
+         std::vector<json>{{{"version", 2}},
+                           {{"adjust", 1}},
+                           {{"page_bytes", 0}},
+                           {{"shared_us", 25.0}},
+                           {{"relay_us", -1}},
+                           {{"initial_reads", {0, 0, 2}}},
+                           {{"initial_reads", {0, 0, -1}}},
+                           {{"initial_reads", {0, 0, 0.5}}}}) {
+        auto broken = profiled;
+        broken["gpu_read_relay"]["adaptive"]["queue_profile"].update(invalid);
+        expect_direct(broken);
+    }
+    config["margin_us"] = 1;
+    expect_direct(profiled);
+}
+
+static AdaptiveRelayPolicy profiledPolicy() {
+    AdaptiveRelayPolicy policy;
+    policy.destination = std::make_shared<RelayLoad>();
+    policy.donor = std::make_shared<RelayLoad>();
+    policy.max_inflight_bytes = 18 << 20;
+    policy.max_inflight_slots = 32;
+    policy.queue_profile = std::make_shared<RelayQueueProfile>();
+    auto& profile = *policy.queue_profile;
+    profile.page_bytes = 589824;
+    profile.direct_us = 20;
+    profile.shared_us = 4;
+    profile.relay_us = 24;
+    profile.initial_reads.resize(49);
+    profile.initial_reads[42] = 21;
+    profile.initial_reads[48] = 25;
+    profile.adjust = true;
+    return policy;
+}
+
+TEST(AdaptiveRelayTest, QueueAdjustmentNeverOpensAnOfflineRejection) {
+    auto policy = profiledPolicy();
+    const auto page = policy.queue_profile->page_bytes;
+    auto plan = [&](size_t pages) {
+        return policy.plan(std::vector<uint64_t>(pages, page), 4 << 20);
+    };
+    EXPECT_EQ(plan(42).count, 21U);
+    policy.destination->direct_bytes = 16 * page;
+    EXPECT_EQ(plan(40).count, 0U);
+    EXPECT_EQ(plan(43).count, 0U);
+    EXPECT_EQ(plan(49).count, 0U);
+    EXPECT_EQ(plan(42).count, 29U);
+    EXPECT_EQ(plan(48).requested_count, 33U);
+    EXPECT_EQ(plan(48).available_count, 32U);
+    EXPECT_EQ(plan(48).count, 32U);
+    EXPECT_TRUE(plan(48).limited);
+    policy.queue_profile->adjust = false;
+    EXPECT_EQ(plan(42).count, 21U);
+    EXPECT_FALSE(plan(42).observation);
+    policy.queue_profile->adjust = true;
+    policy.destination->direct_bytes = page;
+    EXPECT_EQ(plan(42).count, 21U);
+    policy.destination->direct_bytes = 0;
+    ASSERT_TRUE(policy.reserve(5 * page, 5));
+    EXPECT_EQ(plan(42).count, 18U);
+    EXPECT_EQ(plan(42).requested_count, 18U);
+    EXPECT_FALSE(plan(42).limited);
+    policy.destination->direct_bytes = 6 * page;
+    EXPECT_EQ(plan(42).count, 21U);
+    policy.destination->direct_bytes = 0;
+    policy.release(5 * page, 5);
+    auto lengths = std::vector<uint64_t>(42, page);
+    EXPECT_EQ(policy.plan(lengths, page - 1).count, 0U);
+    lengths[0] -= 1;
+    EXPECT_EQ(policy.plan(lengths, 4 << 20).count, 0U);
+    policy.max_inflight_slots = 7;
+    EXPECT_EQ(plan(42).count, 7U);
+    policy.max_inflight_bytes = 3 * page - 1;
+    EXPECT_EQ(plan(42).count, 2U);
+    ASSERT_TRUE(policy.reserve(2 * page, 2));
+    EXPECT_EQ(plan(42).count, 0U);
+    EXPECT_TRUE(plan(42).limited);
+    EXPECT_DOUBLE_EQ(plan(42).relay_queue_us, 48.0);
+}
+
+TEST(AdaptiveRelayTest, DrainedFeedbackIsBoundedFreshAndNotDoubleCounted) {
+    using Clock = RelayQueueProfile::Clock;
+    auto policy = profiledPolicy();
+    auto& profile = *policy.queue_profile;
+    const auto page = profile.page_bytes;
+    const std::vector<uint64_t> lengths(42, page);
+    auto group = policy.plan(lengths, 4 << 20).observation;
+    ASSERT_TRUE(group);
+    const auto now = Clock::now();
+    for (size_t index = 0; index < 42; ++index) {
+        const bool relay = index < 21;
+        group->complete(relay,
+                        relay ? now - std::chrono::microseconds(800) : now);
+    }
+    EXPECT_DOUBLE_EQ(profile.recentShift(42, now), 2.0);
+    EXPECT_DOUBLE_EQ(profile.recentShift(48, now), 0.0);
+    EXPECT_DOUBLE_EQ(
+        profile.recentShift(42, now + std::chrono::milliseconds(11)), 0.0);
+    policy.destination->direct_bytes = 4 * page;
+    const auto active = policy.plan(lengths, 4 << 20);
+    EXPECT_EQ(active.count, 23U);
+    EXPECT_FALSE(active.observation);
+    EXPECT_DOUBLE_EQ(active.feedback_reads, 0.0);
+    profile.observe(42, 23, -80, now);
+    EXPECT_DOUBLE_EQ(profile.recentShift(42, now), 1.5);
+    RelayObservation fallback{policy.queue_profile, 42, 21};
+    for (size_t index = 0; index < 42; ++index)
+        fallback.complete(index < 20, now);
+    EXPECT_DOUBLE_EQ(profile.recentShift(42, now), 1.5);
+}
+
+TEST(AdaptiveRelayTest, BalancesWholeReadsWithMarginAndBacklog) {
+    AdaptiveRelayPolicy policy;
+    policy.destination = std::make_shared<RelayLoad>();
+    policy.donor = std::make_shared<RelayLoad>();
+    policy.direct_bandwidth_bytes_per_sec = 12ULL << 30;
+    policy.relay_bandwidth_bytes_per_sec = 12ULL << 30;
+    policy.startup_latency_us = 150;
+    policy.margin_us = 540;
+    policy.max_inflight_bytes = 18 << 20;
+    policy.max_inflight_slots = 32;
+    constexpr uint64_t page = 589824;
+    auto plan = [&](size_t pages) {
+        return policy.plan(std::vector<uint64_t>(pages, page), 4 << 20);
+    };
+    EXPECT_EQ(plan(0).count, 0U);
+    EXPECT_EQ(plan(24).count, 0U);
+    EXPECT_EQ(plan(32).count, 14U);
+    policy.margin_us = 700;
+    EXPECT_EQ(plan(32).count, 0U);
+    EXPECT_EQ(plan(34).count, 0U);
+    EXPECT_EQ(plan(35).count, 16U);
+    EXPECT_EQ(plan(48).relay_bytes, 22 * page);
+    EXPECT_EQ(plan(96).count, 32U);
+    policy.destination->direct_bytes = 24 * page;
+    EXPECT_GT(plan(24).count, 0U);
+    policy.destination->direct_bytes = 0;
+    ASSERT_TRUE(policy.reserve(16 * page, 16));
+    EXPECT_LT(plan(48).count, 22U);
+    EXPECT_FALSE(policy.reserve(17 * page, 1));
+    EXPECT_FALSE(policy.reserve(page, 17));
+    policy.release(16 * page, 16);
+    EXPECT_EQ(plan(48).count, 22U);
+    policy.relay_bandwidth_bytes_per_sec = 16ULL << 30;
+    EXPECT_EQ(plan(30).count, 0U);
+    EXPECT_EQ(plan(31).count, 16U);
+    EXPECT_EQ(plan(32).count, 16U);
+    EXPECT_EQ(plan(48).relay_bytes, 26 * page);
+    policy.relay_bandwidth_bytes_per_sec = 12ULL << 30;
+    policy.margin_us = 0;
+    policy.max_inflight_slots = 1;
+    EXPECT_EQ(policy.plan({8 << 20, 8 << 20}, 4 << 20).count, 0U);
+    policy.max_inflight_slots = 2;
+    EXPECT_EQ(policy.plan({8 << 20, 8 << 20}, 4 << 20).count, 1U);
+    EXPECT_EQ(policy.plan({UINT64_MAX, 1}, 4 << 20).count, 0U);
+}
+
+TEST(AdaptiveRelayTest, RequiresStrictSavingsAndHonorsSharedDonorLoad) {
+    AdaptiveRelayPolicy policy;
+    policy.destination = std::make_shared<RelayLoad>();
+    policy.donor = std::make_shared<RelayLoad>();
+    policy.direct_bandwidth_bytes_per_sec = 1000000;
+    policy.relay_bandwidth_bytes_per_sec = 1000000;
+    policy.max_inflight_bytes = 12;
+    policy.max_inflight_slots = 3;
+    policy.margin_us = 3;
+    EXPECT_EQ(policy.plan({3, 3, 3}, 4).count, 0U);
+    policy.margin_us = 2;
+    EXPECT_EQ(policy.plan({3, 3, 3}, 4).count, 1U);
+    EXPECT_EQ(policy.plan({2, 3, 7}, 4).relay_bytes, 5U);
+
+    auto competing = policy;
+    competing.destination = std::make_shared<RelayLoad>();
+    ASSERT_TRUE(competing.reserve(7, 2));
+    EXPECT_EQ(policy.plan({3, 3, 3}, 4).count, 0U);
+    EXPECT_FALSE(policy.reserve(1, 2));
+    competing.release(7, 2);
+    EXPECT_EQ(policy.plan({3, 3, 3}, 4).count, 1U);
+}
+
 TEST(TransportSelectorTest, RemoteReadShareIsStableAcrossRanksAndRetries) {
     auto conf = std::make_shared<Config>();
     auto rdma = std::make_shared<FakeTransport>(RDMA);
@@ -1850,6 +2145,143 @@ std::shared_ptr<Topology> topologyWithNics(size_t count) {
         topology->nic_list_.push_back(nic);
     }
     return topology;
+}
+
+TEST(TransportSelectorTest, BandwidthRelayRequiresExplicitSwitchAndValidCosts) {
+    auto conf = std::make_shared<Config>();
+    auto rdma = std::make_shared<FakeTransport>(RDMA);
+    rdma->setGpuToDram(true);
+    std::array<std::shared_ptr<Transport>, kSupportedTransportTypes>
+        transports{};
+    transports[RDMA] = rdma;
+    std::vector<TransportType> registered{RDMA};
+    SelectionContext ctx{};
+    ctx.segment_type = SegmentType::Memory;
+    ctx.local_memory_type = MTYPE_CUDA;
+    ctx.remote_memory_type = MTYPE_CPU;
+    ctx.transfer_size = 4096;
+    ctx.buffer_transports = &registered;
+    auto select = [&](const json& relay) {
+        json policy = {{"name", "bandwidth"},
+                       {"segment_type", "memory"},
+                       {"transports", {"rdma"}},
+                       {"gpu_read_relay", relay}};
+        conf->set("policy", json::array({policy}));
+        TransportSelector selector(conf);
+        selector.setTopology(topologyWithNics(4));
+        auto selected = selector.select(ctx, transports);
+        EXPECT_EQ(selected.transport, RDMA);
+        EXPECT_EQ(selector.getRelayStats().size(),
+                  selected.gpu_read_relay ? 1u : 0u);
+        return selected;
+    };
+    json bandwidth = {{"version", 1},
+                      {"direct_us_per_mib", 42.0},
+                      {"shared_us_per_mib", 17.0},
+                      {"relay_us_per_mib", 40.0},
+                      {"startup_us", 209},
+                      {"common_us_per_mib", 0},
+                      {"feedback_weight", 0.25},
+                      {"max_bias_us", 128},
+                      {"feedback_ttl_us", 10000},
+                      {"split_alignment", 65536},
+                      {"use_backlog", true},
+                      {"use_ingress", true}};
+    json relay = {{"relay_enabled", true},
+                  {"destination", 0},
+                  {"via", 2},
+                  {"ingress_nic", "mlx5_2"},
+                  {"adaptive",
+                   {{"max_inflight_bytes", 18 << 20},
+                    {"max_inflight_slots", 32},
+                    {"bandwidth", bandwidth}}}};
+    auto result = select(relay);
+    ASSERT_TRUE(result.gpu_read_relay && result.gpu_read_relay->adaptive);
+    ASSERT_TRUE(result.gpu_read_relay->adaptive->bandwidth);
+    auto calibrated = relay;
+    auto& allocation = calibrated["adaptive"]["bandwidth"];
+    allocation = {{"version", 2},
+                  {"isolated", {{"share", 0.625}, {"offset_bytes", 2 << 20}}},
+                  {"pipelined", {{"share", 0.25}, {"offset_bytes", 0}}},
+                  {"split_alignment", 65536}};
+    auto chosen = select(calibrated);
+    ASSERT_TRUE(chosen.gpu_read_relay && chosen.gpu_read_relay->adaptive);
+    auto adapted = chosen.gpu_read_relay->adaptive;
+    ASSERT_TRUE(adapted->bandwidth && adapted->bandwidth->allocation);
+    EXPECT_EQ(adapted->plan(std::vector<uint64_t>(16, 1 << 20), 4 << 20).count,
+              8u);
+    adapted->destination->direct_bytes.store(16 << 20);
+    EXPECT_EQ(adapted->plan(std::vector<uint64_t>(16, 1 << 20), 4 << 20).count,
+              4u);
+    for (const auto& bad :
+         {json{{"version", 3}}, json{{"fixed_fraction", 0.1}},
+          json{{"isolated", {{"share", -0.2}, {"offset_bytes", 0}}}},
+          json{{"pipelined", {{"share", 0.5}, {"offset_bytes", -1}}}},
+          json{{"pipelined", {{"share", 1.1}, {"offset_bytes", 0}}}},
+          json{{"isolated", {{"share", 0.25}}}},
+          json{{"split_alignment", 3}}}) {
+        auto invalid = calibrated;
+        invalid["adaptive"]["bandwidth"].update(bad);
+        EXPECT_FALSE(select(invalid).gpu_read_relay);
+    }
+    EXPECT_EQ(result.device_mask, ~0ULL);
+    EXPECT_EQ(result.gpu_read_relay->ingress_device_mask, 4u);
+    auto disabled = relay;
+    disabled["relay_enabled"] = false;
+    EXPECT_EQ(select(disabled).transport, RDMA);
+    EXPECT_FALSE(select(disabled).gpu_read_relay);
+    disabled["relay_enabled"] = 1;
+    EXPECT_FALSE(select(disabled).gpu_read_relay);
+    disabled.erase("relay_enabled");
+    EXPECT_FALSE(select(disabled).gpu_read_relay);
+    auto invalid_nic = relay;
+    invalid_nic["ingress_nic"] = "";
+    EXPECT_FALSE(select(invalid_nic).gpu_read_relay);
+    for (const auto& key : {"adaptive", "ingress_nic", "via"}) {
+        auto missing = relay;
+        missing.erase(key);
+        EXPECT_FALSE(select(missing).gpu_read_relay);
+    }
+    for (const auto& bad :
+         {json{{"relay_us_per_mib", 0}}, json{{"shared_us_per_mib", 42}},
+          json{{"feedback_weight", -1}}, json{{"use_ingress", "true"}},
+          json{{"split_alignment", 3}}, json{{"feedback_ttl_us", 0}},
+          json{{"fixed_fraction", 1.01}}, json{{"page_bytes", 589824}}}) {
+        auto invalid = relay;
+        invalid["adaptive"]["bandwidth"].update(bad);
+        EXPECT_FALSE(select(invalid).gpu_read_relay);
+    }
+    // The old 18 MiB / 32-owner policy remains available explicitly.
+    const std::vector<uint64_t> lengths(48, 589824);
+    relay["adaptive"]["bandwidth"]["fixed_fraction"] = 1;
+    for (bool bytes : {false, true}) {
+        for (bool slots : {false, true}) {
+            auto configured = relay;
+            if (!bytes) configured["adaptive"].erase("max_inflight_bytes");
+            if (!slots) configured["adaptive"].erase("max_inflight_slots");
+            auto selected = select(configured);
+            ASSERT_TRUE(selected.gpu_read_relay);
+            const auto& policy = selected.gpu_read_relay->adaptive;
+            ASSERT_TRUE(policy);
+            EXPECT_EQ(policy->max_inflight_bytes,
+                      bytes ? 18ULL << 20 : UINT64_MAX);
+            EXPECT_EQ(policy->max_inflight_slots, slots ? 32ULL : UINT64_MAX);
+            const auto plan = policy->plan(lengths, 4 << 20);
+            EXPECT_EQ(plan.count, bytes || slots ? 32u : 48u);
+            EXPECT_EQ(plan.limited, bytes || slots);
+        }
+    }
+    for (const auto* key : {"max_inflight_bytes", "max_inflight_slots"}) {
+        for (const auto& value : json::array({0, -1, 1.5, false, nullptr})) {
+            auto invalid = relay;
+            invalid["adaptive"][key] = value;
+            EXPECT_FALSE(select(invalid).gpu_read_relay);
+        }
+    }
+    relay["adaptive"]["bandwidth"]["fixed_fraction"] = 0.25;
+    EXPECT_TRUE(select(relay).gpu_read_relay);
+    relay["adaptive"]["queue_profile"] = json::object();
+    EXPECT_FALSE(select(relay).gpu_read_relay);
 }
 
 TEST(TransportSelectorTest,

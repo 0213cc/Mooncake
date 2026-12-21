@@ -24,6 +24,7 @@
 #include <shared_mutex>
 #include <mutex>
 
+#include "tent/common/relay_rail.h"
 #include "tent/common/status.h"
 #include "tent/runtime/topology.h"
 
@@ -128,16 +129,29 @@ class DeviceSelector {
         std::atomic<uint64_t> busy_since{0};
         uint64_t padding7[3];
 
+        std::shared_ptr<RelayRail> rail{std::make_shared<RelayRail>()};
+        bool shared_rail{false};
+
+        uint64_t schedulingBytes() const {
+            return rail->backlog(
+                shared_rail ? rail->inflight.load(std::memory_order_relaxed)
+                            : getInflightBytes());
+        }
+
         uint64_t getInflightBytes() const {
             return inflight_bytes.load(std::memory_order_relaxed);
         }
 
         void addInflight(uint64_t bytes) {
             inflight_bytes.fetch_add(bytes, std::memory_order_relaxed);
+            if (shared_rail)
+                rail->inflight.fetch_add(bytes, std::memory_order_relaxed);
         }
 
         void releaseInflight(uint64_t bytes) {
             inflight_bytes.fetch_sub(bytes, std::memory_order_relaxed);
+            if (shared_rail)
+                rail->inflight.fetch_sub(bytes, std::memory_order_relaxed);
         }
 
         double getEwmaBandwidth() const {
@@ -179,6 +193,10 @@ class DeviceSelector {
     bool isDeviceAvailable(int dev_id) const;
 
     std::shared_ptr<Topology> getTopology() const { return local_topology_; }
+
+    // Configure once before worker start. Failed attachment disables relay.
+    bool shareRelayRails(const std::string &path);
+    RelayIngress relayIngress(uint64_t mask, int via) const;
 
     Status enableSharedQuota(const std::string &shm_name);
 
@@ -373,6 +391,7 @@ class DeviceSelector {
     std::unordered_map<int, DeviceInfo> devices_;
     std::shared_ptr<SharedSlotManager> slot_manager_;
     bool smart_selection_enabled_ = true;
+    bool relay_rails_ready_ = true;
     SchedulingParams sched_params_;
 
     // Bytes/s the device is rated for: bw_gbps when it is inside the

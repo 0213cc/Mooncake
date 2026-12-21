@@ -28,6 +28,7 @@
 #include <queue>
 #include <string>
 
+#include "tent/common/relay_rail.h"
 #include "tent/common/status.h"
 #include "tent/common/types.h"
 #include "tent/runtime/platform.h"
@@ -188,6 +189,8 @@ class Transport {
     virtual const char* getName() const { return "<generic>"; }
 
     virtual double getEstimatedBandwidth() const { return -1.0; }
+
+    virtual RelayIngress relayIngress(uint64_t, int) const { return {}; }
 
     virtual Status getNicLoadStats(std::vector<NicLoadStats>&) const {
         return Status::OK();

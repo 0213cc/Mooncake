@@ -20,8 +20,10 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstdint>
 #include <limits>
+#include <unordered_map>
 #include <glog/logging.h>
 
 namespace mooncake {
@@ -120,6 +122,160 @@ std::vector<SelectionPolicy> TransportSelector::getDefaultPolicies() {
     };
 }
 
+static bool readUnsigned(const json& value, uint64_t& target) {
+    if (!value.is_number_integer() ||
+        (!value.is_number_unsigned() && value.get<int64_t>() < 0))
+        return false;
+    target = value.get<uint64_t>();
+    return true;
+}
+
+static bool parseQueueProfile(const json& config, AdaptiveRelayPolicy& policy) {
+    if (!config.is_object() || config.size() != 7 ||
+        !config.contains("version") || !config["version"].is_number_integer() ||
+        config["version"] != 1 || !config.contains("adjust") ||
+        !config["adjust"].is_boolean() || !config.contains("initial_reads") ||
+        !config["initial_reads"].is_array() || config["initial_reads"].empty())
+        return false;
+    auto profile = std::make_shared<RelayQueueProfile>();
+    if (!config.contains("page_bytes") ||
+        !readUnsigned(config["page_bytes"], profile->page_bytes) ||
+        !profile->page_bytes)
+        return false;
+    auto cost = [&](const char* name, double& target) {
+        if (!config.contains(name) || !config[name].is_number()) return false;
+        target = config[name].get<double>();
+        return std::isfinite(target) && target >= 0 &&
+               std::isfinite(
+                   target *
+                   static_cast<double>(std::numeric_limits<uint64_t>::max()));
+    };
+    if (!cost("direct_us", profile->direct_us) ||
+        !cost("shared_us", profile->shared_us) ||
+        !cost("relay_us", profile->relay_us) ||
+        profile->direct_us <= profile->shared_us || !profile->relay_us)
+        return false;
+    profile->adjust = config["adjust"].get<bool>();
+    for (const auto& value : config["initial_reads"]) {
+        uint64_t count;
+        if (!readUnsigned(value, count) ||
+            (count && count >= profile->initial_reads.size()))
+            return false;
+        profile->initial_reads.push_back(count);
+    }
+    policy.queue_profile = std::move(profile);
+    return true;
+}
+
+static bool parseBandwidth(const json& value, AdaptiveRelayPolicy& policy) {
+    if (!value.is_object() || !value.contains("version") ||
+        !value["version"].is_number_integer() ||
+        !value.contains("split_alignment"))
+        return false;
+    auto profile = std::make_shared<BandwidthProfile>();
+    if (!readUnsigned(value["split_alignment"], profile->split_alignment))
+        return false;
+    if (value["version"] == 2) {
+        auto line = [&](const char* key, BandwidthAllocation::Line& out) {
+            auto it = value.find(key);
+            if (it == value.end() || !it->is_object() || it->size() != 2 ||
+                !it->contains("share") || !it->at("share").is_number() ||
+                !it->contains("offset_bytes"))
+                return false;
+            out.share = it->at("share").get<double>();
+            return readUnsigned(it->at("offset_bytes"), out.offset_bytes);
+        };
+        auto& allocation = profile->allocation.emplace();
+        if (value.size() != 4 || !line("isolated", allocation.isolated) ||
+            !line("pipelined", allocation.pipelined) || !profile->valid())
+            return false;
+        policy.bandwidth = std::move(profile);
+        return true;
+    }
+    if (value["version"] != 1 ||
+        value.size() != 12u + value.contains("fixed_fraction"))
+        return false;
+    auto number = [&](const char* key, double& dest) {
+        auto it = value.find(key);
+        if (it == value.end() || !it->is_number()) return false;
+        dest = it->get<double>();
+        return std::isfinite(dest);
+    };
+    auto flag = [&](const char* key, bool& dest) {
+        auto it = value.find(key);
+        if (it == value.end() || !it->is_boolean()) return false;
+        dest = it->get<bool>();
+        return true;
+    };
+    if (!number("direct_us_per_mib", profile->direct_us_per_mib) ||
+        !number("shared_us_per_mib", profile->shared_us_per_mib) ||
+        !number("relay_us_per_mib", profile->relay_us_per_mib) ||
+        !number("startup_us", profile->startup_us) ||
+        !number("common_us_per_mib", profile->common_us_per_mib) ||
+        !number("feedback_weight", profile->feedback_weight) ||
+        !number("max_bias_us", profile->max_bias_us) ||
+        !flag("use_backlog", profile->use_backlog) ||
+        !flag("use_ingress", profile->use_ingress) ||
+        !value.contains("feedback_ttl_us") ||
+        !readUnsigned(value["feedback_ttl_us"], profile->feedback_ttl_us))
+        return false;
+    if (value.contains("fixed_fraction")) {
+        double fraction;
+        if (!number("fixed_fraction", fraction)) return false;
+        profile->fixed_fraction = fraction;
+    }
+    if (!profile->valid()) return false;
+    policy.bandwidth = std::move(profile);
+    return true;
+}
+
+static bool parseAdaptiveRelay(const json& config,
+                               AdaptiveRelayPolicy& policy) {
+    if (!config.is_object() ||
+        (config.contains("enabled") && config["enabled"] != true))
+        return false;
+    const bool bandwidth_mode = config.contains("bandwidth");
+    // Only the bandwidth model permits omitted caps. Explicit values must
+    // still be positive. Legacy profiles depend on both original budgets.
+    auto limit = [&](const char* key, uint64_t& out) {
+        auto it = config.find(key);
+        if (it != config.end()) return readUnsigned(*it, out) && out != 0;
+        if (!bandwidth_mode) return false;
+        out = std::numeric_limits<uint64_t>::max();
+        return true;
+    };
+    if (!limit("max_inflight_bytes", policy.max_inflight_bytes) ||
+        !limit("max_inflight_slots", policy.max_inflight_slots))
+        return false;
+    if (bandwidth_mode)
+        return config.size() == 1u + config.contains("enabled") +
+                                    config.contains("max_inflight_bytes") +
+                                    config.contains("max_inflight_slots") &&
+               parseBandwidth(config["bandwidth"], policy);
+    if (config.contains("queue_profile")) {
+        return !config.contains("direct_bandwidth_bytes_per_sec") &&
+               !config.contains("relay_bandwidth_bytes_per_sec") &&
+               !config.contains("startup_latency_us") &&
+               !config.contains("margin_us") &&
+               parseQueueProfile(config["queue_profile"], policy);
+    }
+    auto bandwidth = [&](const char* name, double& target) {
+        if (!config.contains(name) || !config[name].is_number()) return false;
+        target = config[name].get<double>();
+        return target > 0 && std::isfinite(target) &&
+               std::isfinite(1e6 / target);
+    };
+    return bandwidth("direct_bandwidth_bytes_per_sec",
+                     policy.direct_bandwidth_bytes_per_sec) &&
+           bandwidth("relay_bandwidth_bytes_per_sec",
+                     policy.relay_bandwidth_bytes_per_sec) &&
+           config.contains("startup_latency_us") &&
+           readUnsigned(config["startup_latency_us"],
+                        policy.startup_latency_us) &&
+           config.contains("margin_us") &&
+           readUnsigned(config["margin_us"], policy.margin_us);
+}
+
 void TransportSelector::loadPolicies() {
     policies_.clear();
 
@@ -135,6 +291,12 @@ void TransportSelector::loadPolicies() {
 
     LOG(INFO) << "Loading transport selection policies from config";
 
+    std::unordered_map<int, std::shared_ptr<RelayLoad>> loads;
+    auto loadFor = [&](int device) {
+        auto& load = loads[device];
+        if (!load) load = std::make_shared<RelayLoad>();
+        return load;
+    };
     for (const auto& policy_json : policies_array) {
         if (!policy_json.is_object()) continue;
 
@@ -229,8 +391,16 @@ void TransportSelector::loadPolicies() {
             policy.remote_read_percent = share.get<unsigned>();
         }
 
-        if (policy_json.contains("gpu_read_relay")) {
-            const auto& relay = policy_json["gpu_read_relay"];
+        const auto relay_it = policy_json.find("gpu_read_relay");
+        if (relay_it != policy_json.end() &&
+            (!relay_it->is_object() ||
+             (relay_it->contains("relay_enabled") &&
+              !(*relay_it)["relay_enabled"].is_boolean()))) {
+            LOG(WARNING) << "Invalid GPU relay switch for " << policy.name;
+        } else if (relay_it != policy_json.end() &&
+                   (!relay_it->contains("relay_enabled") ||
+                    (*relay_it)["relay_enabled"] == true)) {
+            const auto& relay = *relay_it;
             auto ordinal = [&](const char* key) -> int {
                 if (!relay.contains(key) || !relay[key].is_number_integer())
                     return -1;
@@ -245,16 +415,40 @@ void TransportSelector::loadPolicies() {
                 const auto& nic = relay["ingress_nic"];
                 if (!nic.is_string() ||
                     nic.get_ref<const std::string&>().empty()) {
-                    LOG(WARNING) << "Skip policy " << policy.name
+                    LOG(WARNING) << "GPU relay disabled for " << policy.name
                                  << ": invalid relay ingress_nic";
-                    continue;
+                } else {
+                    policy.relay_ingress_nic = nic.get<std::string>();
                 }
-                policy.relay_ingress_nic = nic.get<std::string>();
             }
-            if (destination >= 0 && via >= 0 && destination != via) {
+            // An explicit switch selects the bandwidth schema. Never
+            // silently turn a missing profile into the legacy 100% relay.
+            const bool switched = relay.contains("relay_enabled");
+            const bool bandwidth = relay.contains("adaptive") &&
+                                   relay["adaptive"].contains("bandwidth");
+            const bool valid_mode =
+                switched == bandwidth &&
+                (!relay.contains("ingress_nic") || policy.relay_ingress_nic) &&
+                (!bandwidth || (policy.relay_ingress_nic && relay.size() == 5));
+            if (valid_mode && destination >= 0 && via >= 0 &&
+                destination != via) {
                 policy.gpu_read_relay = GpuReadRelay{destination, via};
                 if (policy.relay_ingress_nic)
                     policy.gpu_read_relay->ingress_device_mask = 0;
+                if (relay.contains("adaptive")) {
+                    auto adaptive = std::make_shared<AdaptiveRelayPolicy>();
+                    if (policy.remote_read_percent ||
+                        !parseAdaptiveRelay(relay["adaptive"], *adaptive)) {
+                        LOG(WARNING)
+                            << "GPU relay disabled for " << policy.name
+                            << ": disabled or invalid adaptive settings";
+                        policy.gpu_read_relay.reset();
+                    } else {
+                        adaptive->destination = loadFor(destination);
+                        adaptive->donor = loadFor(via);
+                        policy.gpu_read_relay->adaptive = std::move(adaptive);
+                    }
+                }
             } else
                 LOG(WARNING) << "Ignoring invalid gpu_read_relay for policy "
                              << policy.name;
@@ -345,6 +539,36 @@ void TransportSelector::loadPolicies() {
 TransportSelector::TransportSelector(std::shared_ptr<Config> config)
     : config_(config), force_tcp_(config_->get("transports/force_tcp", false)) {
     loadPolicies();
+}
+
+std::vector<RelayStats> TransportSelector::getRelayStats() const {
+    std::vector<RelayStats> stats;
+    for (const auto& policy : policies_) {
+        const auto& relay = policy.gpu_read_relay;
+        if (!relay || !relay->adaptive || !relay->adaptive->bandwidth) continue;
+        const auto& c = relay->adaptive->bandwidth->counters;
+        stats.push_back({policy.name, relay->destination, relay->via,
+                         c.groups.load(std::memory_order_relaxed),
+                         c.eligible_bytes.load(std::memory_order_relaxed),
+                         c.planned_bytes.load(std::memory_order_relaxed),
+                         c.admitted_bytes.load(std::memory_order_relaxed),
+                         c.completed_bytes.load(std::memory_order_relaxed),
+                         c.failed_bytes.load(std::memory_order_relaxed),
+                         c.unavailable_groups.load(std::memory_order_relaxed),
+                         c.limited_groups.load(std::memory_order_relaxed),
+                         c.feedback_samples.load(std::memory_order_relaxed)});
+        auto& out = stats.back();
+        out.queued_reads = c.queued_reads.load(std::memory_order_relaxed);
+        out.active_reads = c.active_reads.load(std::memory_order_relaxed);
+        out.peak_active_reads =
+            c.peak_active_reads.load(std::memory_order_relaxed);
+        out.started_reads = c.started_reads.load(std::memory_order_relaxed);
+        out.queue_wait_ns = c.queue_wait_ns.load(std::memory_order_relaxed);
+        out.active_ns = c.active_ns.load(std::memory_order_relaxed);
+        out.first_hop_ns = c.first_hop_ns.load(std::memory_order_relaxed);
+        out.second_hop_ns = c.second_hop_ns.load(std::memory_order_relaxed);
+    }
+    return stats;
 }
 
 void TransportSelector::resolveDeviceMasks() {

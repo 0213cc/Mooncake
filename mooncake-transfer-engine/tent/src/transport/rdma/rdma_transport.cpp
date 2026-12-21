@@ -563,8 +563,13 @@ Status RdmaTransport::submitTransferTasks(
         const uint64_t num_slices = plan.count;
 
         std::vector<int> slice_dev_ids;
-        // Only if a single request is enough, we perform aggregated allocation
-        if (num_slices >= max_slice_count / 2) {
+        // Aggregate large reads and charge pinned staging first hops at
+        // submission, including small chunks.
+        const bool pinned_stage =
+            request.intent_type == IntentType::STAGING_INTERNAL &&
+            request.opcode == Request::READ && task->device_mask &&
+            !(task->device_mask & (task->device_mask - 1));
+        if (num_slices >= max_slice_count / 2 || pinned_stage) {
             auto status = workers_->allocateDevices(
                 request, static_cast<uint32_t>(num_slices), block_size,
                 task->device_mask, slice_dev_ids);
@@ -703,6 +708,11 @@ Status RdmaTransport::cancelTransferTask(SubBatchRef batch, int task_id) {
     auto* task = rdma_batch->task_list[task_id];
     if (task->status_word != PENDING) return Status::OK();
     return workers_->cancel(task);
+}
+
+RelayIngress RdmaTransport::relayIngress(uint64_t mask, int via) const {
+    if (!workers_) return {};
+    return workers_->getDeviceSelector()->relayIngress(mask, via);
 }
 
 Status RdmaTransport::getNicLoadStats(std::vector<NicLoadStats>& stats) const {

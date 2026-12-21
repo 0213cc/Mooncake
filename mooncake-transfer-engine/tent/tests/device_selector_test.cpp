@@ -20,6 +20,7 @@
 #include "tent/transport/rdma/bw_arbitration.h"
 
 #include <gtest/gtest.h>
+#include <unistd.h>
 
 #include <memory>
 #include <sstream>
@@ -167,6 +168,54 @@ std::pair<int, int> countAllocations(DeviceSelector& sel, int rounds) {
         sel.release(dev, kMiB, 0.0);
     }
     return hits;
+}
+
+TEST(DeviceSelectorBandwidthTest,
+     SharedPressureIncludesPendingAndRealChargesOnce) {
+    auto topo = twoRdmaNics();
+    auto mem = topo->mem_list_.front();
+    mem.name = "cuda:2";
+    mem.type = Topology::MEM_CUDA;
+    topo->mem_list_.push_back(mem);
+    DeviceSelector a, b;
+    DeviceSelector::SchedulingParams params;
+    params.score_jitter_range = 0;
+    ASSERT_TRUE(a.loadTopology(topo).ok());
+    ASSERT_TRUE(b.loadTopology(topo).ok());
+    a.setSchedulingParams(params);
+    b.setSchedulingParams(params);
+    char path[] = "/tmp/tent-selector-test-XXXXXX";
+    int fd = mkstemp(path);
+    ASSERT_GE(fd, 0);
+    close(fd);
+    EXPECT_TRUE(a.shareRelayRails(path));
+    EXPECT_TRUE(b.shareRelayRails(path));
+    unlink(path);
+    auto ingress = a.relayIngress(1, 2);
+    ASSERT_TRUE(ingress.rail);
+    EXPECT_FALSE(a.relayIngress(3, 2).rail);
+    EXPECT_FALSE(a.relayIngress(1, 9).rail);
+    {
+        RelayReservation pending(ingress.rail, 8 * kMiB);
+        EXPECT_EQ(b.relayIngress(1, 2).bytes, 8 * kMiB);
+        int chosen = -1;
+        ASSERT_TRUE(b.allocate(kMiB, "cpu:0", chosen).ok());
+        EXPECT_EQ(chosen, kDev1);
+        EXPECT_EQ(a.relayIngress(2, 2).bytes, kMiB);
+        EXPECT_EQ(b.relayIngress(2, 2).bytes, kMiB);
+        pending.handoff(4 * kMiB);
+        ASSERT_TRUE(a.chargeDevice(kDev0, 4 * kMiB).ok());
+        EXPECT_EQ(a.relayIngress(1, 2).bytes, 8 * kMiB);
+        EXPECT_EQ(b.relayIngress(1, 2).bytes, 8 * kMiB);
+        ASSERT_TRUE(a.release(kDev0, 4 * kMiB, 0).ok());
+        ASSERT_TRUE(b.release(chosen, kMiB, 0).ok());
+    }
+    EXPECT_EQ(b.relayIngress(1, 2).bytes, 0u);
+    EXPECT_EQ(a.relayIngress(2, 2).bytes, 0u);
+    a.setDeviceAvailable(kDev0, false);
+    EXPECT_FALSE(a.relayIngress(1, 2).rail);
+    b.setSmartSelection(false);
+    EXPECT_FALSE(b.relayIngress(1, 2).rail);
 }
 
 TEST(DeviceSelectorAvailabilityTest, DevicesStartAvailable) {

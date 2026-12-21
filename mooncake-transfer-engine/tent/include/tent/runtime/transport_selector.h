@@ -53,6 +53,7 @@
 
 #include "tent/common/config.h"
 #include "tent/common/types.h"
+#include "tent/runtime/adaptive_relay.h"
 #include "tent/runtime/segment.h"
 #include "tent/runtime/platform.h"
 
@@ -104,6 +105,7 @@ struct GpuReadRelay {
     int destination;
     int via;
     std::optional<uint64_t> ingress_device_mask{};
+    std::shared_ptr<const AdaptiveRelayPolicy> adaptive{};
 };
 
 /**
@@ -227,6 +229,8 @@ class TransportSelector {
     bool isLegacyMode() const { return legacy_mode_; }
 
     bool isForceTcp() const { return force_tcp_; }
+
+    std::vector<RelayStats> getRelayStats() const;
 
     static std::optional<std::vector<TransportType>> reorderWithHint(
         const std::vector<TransportType>& raw, TransportType hint);

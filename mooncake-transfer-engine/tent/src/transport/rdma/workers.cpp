@@ -239,6 +239,11 @@ Workers::Workers(RdmaTransport* transport)
     // Shared Memory Configuration
     // ============================================================
 
+    auto rail_path = conf->get("transports/rdma/relay_rail_path", "");
+    if (!rail_path.empty() && !device_selector_->shareRelayRails(rail_path))
+        LOG(ERROR)
+            << "Cannot share RDMA rail counters, bandwidth relay disabled";
+
     auto shared_quota_shm_path =
         conf->get("transports/rdma/shared_quota_shm_path", "");
     if (!shared_quota_shm_path.empty())
