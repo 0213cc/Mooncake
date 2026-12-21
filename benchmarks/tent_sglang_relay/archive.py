@@ -73,11 +73,10 @@ def archive(root, directory, label, destination, donor_run="seed", idle_receiver
         ]
         save(destination / "groups.json", groups)
         shards(source / f"{label}-monitor.jsonl", destination, "monitor")
-        if (source / f"{label}-capacity.json").is_file():
-            save(
-                destination / "capacity.json",
-                json.loads((source / f"{label}-capacity.json").read_text()),
-            )
+        capacity = source / f"{label}-capacity.json"
+        if capacity.is_file():
+            save(destination / "capacity.json", json.loads(capacity.read_text()))
+        if capacity.is_file() or label == "pairs":
             for rank in range(2):
                 shards(
                     source / f"layers-{rank}.jsonl",

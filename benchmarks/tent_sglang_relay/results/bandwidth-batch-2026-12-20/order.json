@@ -1,0 +1,32 @@
+[
+  {
+    "direct": "db01",
+    "relay": "cb01",
+    "fixed": "fb01"
+  },
+  {
+    "relay": "cb02",
+    "fixed": "fb02",
+    "direct": "db02"
+  },
+  {
+    "fixed": "fb03",
+    "direct": "db03",
+    "relay": "cb03"
+  },
+  {
+    "relay": "cb04",
+    "direct": "db04",
+    "fixed": "fb04"
+  },
+  {
+    "direct": "db05",
+    "fixed": "fb05",
+    "relay": "cb05"
+  },
+  {
+    "fixed": "fb06",
+    "relay": "cb06",
+    "direct": "db06"
+  }
+]

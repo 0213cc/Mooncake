@@ -1,0 +1,26 @@
+[
+  {
+    "fixed": "f01",
+    "relay": "c01"
+  },
+  {
+    "relay": "c02",
+    "fixed": "f02"
+  },
+  {
+    "relay": "c03",
+    "fixed": "f03"
+  },
+  {
+    "fixed": "f04",
+    "relay": "c04"
+  },
+  {
+    "fixed": "f05",
+    "relay": "c05"
+  },
+  {
+    "relay": "c06",
+    "fixed": "f06"
+  }
+]

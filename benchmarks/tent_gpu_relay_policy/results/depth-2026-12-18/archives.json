@@ -1,0 +1,259 @@
+{
+  "p0": {
+    "windows": 24,
+    "parts": {
+      "p0-00.jsonl.gz": "0e3c1369d72c73d387aacf5a04701e216ade087dec47ff625c58b3b952bdc80f"
+    }
+  },
+  "depth": {
+    "windows": 36,
+    "parts": {
+      "depth-00.jsonl.gz": "2379bd45a2f813816a24f7719a733a28f7da4ad66f1426d9500c9a7976816357"
+    }
+  },
+  "confirm": {
+    "windows": 60,
+    "parts": {
+      "confirm-00.jsonl.gz": "54ff2e46658a844c1512cde14d8513ee35865e894d6f2ddf7a4258e203733d09"
+    }
+  },
+  "pressure": {
+    "windows": 36,
+    "parts": {
+      "pressure-00.jsonl.gz": "b4b9215cbf19c7ffc2ffc25b04f6da8696e0a46ee808f0bc4c6d6caf763db99b"
+    }
+  },
+  "diagnostic": {
+    "windows": 16,
+    "parts": {
+      "diagnostic-00.jsonl.gz": "bf0a475bf1f53d9717a22a50a2d811fe439335697d27b5fb56378123f6c92b10"
+    }
+  },
+  "sampling": {
+    "windows": 18,
+    "parts": {
+      "sampling-00.jsonl.gz": "e3b39907150ad32d2dad16963031e939436592cf0dced93a977f26f7f04ba1fe"
+    }
+  },
+  "supply": {
+    "windows": 39,
+    "parts": {
+      "supply-00.jsonl.gz": "233e548d32260614cfde75a55eb71e26dacf40f275b008b38ba0ea467fe60110"
+    }
+  },
+  "confirm2": {
+    "windows": 60,
+    "parts": {
+      "confirm2-00.jsonl.gz": "206f611a6c05980ce0de993453671d7450fcee71f22876fe5a09d79ce1c35b77"
+    }
+  },
+  "stretch": {
+    "windows": 60,
+    "parts": {
+      "stretch-00.jsonl.gz": "b227131d06f39def489533d2c54e519b03d39c9239c14b5267a3754f71b1f30e"
+    }
+  },
+  "stretchdiag": {
+    "windows": 16,
+    "parts": {
+      "stretchdiag-00.jsonl.gz": "b4e58d05b08996c7598bc93692ade310e7e2e043515a53c5685e2c3f506f4c26"
+    }
+  },
+  "refills": {
+    "windows": 12,
+    "parts": {
+      "refills-00.jsonl.gz": "a652cd302c55c75634fcfdc2168d79e370a856e781350bdfdd7c71a8a1919f87"
+    }
+  },
+  "mixed": {
+    "windows": 120,
+    "parts": {
+      "mixed-00.jsonl.gz": "c40e842f4c4f565e443c21d11f739f7cc64fb34e92c66fae94982999c1455927"
+    }
+  },
+  "mixsupply": {
+    "windows": 36,
+    "parts": {
+      "mixsupply-00.jsonl.gz": "9bdcec3ead0ec2b029895c8db616f5234576dd0e899f1b2df3eb62c567bdfc44"
+    }
+  },
+  "testpaths": {
+    "windows": 10,
+    "parts": {
+      "testpaths-00.jsonl.gz": "f16d888da5311954d27e73b423b1a2d9df04eb29db63798d22e3a19602dc2c44"
+    }
+  },
+  "workers": {
+    "windows": 70,
+    "parts": {
+      "workers-00.jsonl.gz": "88cbd13330edf1713a88271e17af69b962f07a4d1af281164e313de5a1ad36f1"
+    }
+  },
+  "workerstats": {
+    "windows": 28,
+    "parts": {
+      "workerstats-00.jsonl.gz": "956a240d82e615e72567d7bad8113e071178b5803efe30e100fee5e458e471d8"
+    }
+  },
+  "widen": {
+    "windows": 60,
+    "parts": {
+      "widen-00.jsonl.gz": "96055dcb488c789984d63b6d12b0c696da3f61ab59cedff856ef16341c83dd62"
+    }
+  },
+  "maxcheck": {
+    "windows": 12,
+    "parts": {
+      "maxcheck-00.jsonl.gz": "01f2c90be377ae0354a4c544976c89b07dd10f9d4bb632220cb4ee18c29145fe"
+    }
+  },
+  "maxcheckdiag": {
+    "windows": 8,
+    "parts": {
+      "maxcheckdiag-00.jsonl.gz": "119f7123b223060e0c9c61fae50c081890f28eacdc90c6ffc38d6d5620aaed34"
+    }
+  },
+  "mixwide": {
+    "windows": 90,
+    "parts": {
+      "mixwide-00.jsonl.gz": "3027c20b2fe303b2691e664c5810d43a886bc7d8dfadb342ef33d11510a96f3e"
+    }
+  },
+  "mixwidepressure": {
+    "windows": 27,
+    "parts": {
+      "mixwidepressure-00.jsonl.gz": "b7ddc9ad26c9d55d9bc50125a4385a79c9ef595705043f6987e767ca33653ce1"
+    }
+  },
+  "mixdiagnostic": {
+    "windows": 48,
+    "parts": {
+      "mixdiagnostic-00.jsonl.gz": "4edee3696a38546cb9ba10256e267125db29990502dea63eb429eebd79c4f9a2"
+    }
+  },
+  "paths": {
+    "windows": 180,
+    "parts": {
+      "paths-00.jsonl.gz": "b12b2f1be6a96835574aed4f83452ab77a4909b5c83fbb79aa33167520533b4a"
+    }
+  },
+  "scatterpaths": {
+    "windows": 54,
+    "parts": {
+      "scatterpaths-00.jsonl.gz": "a7caaf164becdfae983e9e88950443707e816d6e1b2feaff09b4ace29dbe122a"
+    }
+  },
+  "checknew": {
+    "windows": 32,
+    "parts": {
+      "checknew-00.jsonl.gz": "9fd1266b95640584fd5ca50e692cf3b862c236c81dd614407969ce4953c64ba4"
+    }
+  },
+  "mixedpilot": {
+    "windows": 120,
+    "parts": {
+      "mixedpilot-00.jsonl.gz": "df03a2790534f8459a4d32d0348ba585e6b3cff5d0eea6fd5ea18634213e2187"
+    }
+  },
+  "mixsupplypilot": {
+    "windows": 36,
+    "parts": {
+      "mixsupplypilot-00.jsonl.gz": "5aae63fa3e202ddc783b52a6732e6b223fe55e687c6b760df4eb272fb5cabcf6"
+    }
+  },
+  "mixwidepilot": {
+    "windows": 90,
+    "parts": {
+      "mixwidepilot-00.jsonl.gz": "43d6862c47608752f91e9d96cf6fba67d438bf25bbd6cfe7a483e0cae346851e"
+    }
+  },
+  "p1repair": {
+    "windows": 20,
+    "parts": {
+      "p1repair-00.jsonl.gz": "149e511d70eedcb931cb59b3ccc84d24711024aa8e4dc57bfcfc1068e11ddea9"
+    }
+  },
+  "ratiopilot": {
+    "windows": 1260,
+    "parts": {
+      "ratiopilot-00.jsonl.gz": "76982b1975c9773c6a931e634adfc1edc86b3de04885f701159d313c27d9dcbc",
+      "ratiopilot-01.jsonl.gz": "8025159259034079e96ad85d0cbb20861d231265788c874575bb4e3d263aab14",
+      "ratiopilot-02.jsonl.gz": "fbc1ed59b1f83e0ad468e4d5e751ec8ba41b8e1d1f101db16b261370f6ecc1dc",
+      "ratiopilot-03.jsonl.gz": "51791b78127c798bd3dc5161debb486bfcf2e10c89905822bfd31e97fc131c95"
+    }
+  },
+  "ratio": {
+    "windows": 1260,
+    "parts": {
+      "ratio-00.jsonl.gz": "7ef8aeaa77aa03a6ad4e0f4a8beefbdbf37acfe0d9b687dddd30d0ecf75f1565",
+      "ratio-01.jsonl.gz": "7e8d9531ed08309bedeaef2f53404c97718f11de34ffc9c0decc40e281d09cca",
+      "ratio-02.jsonl.gz": "04f915c97599e091bc61ecbc8bb46658d1f3891f4903c8daa8ce7dba09e690d9",
+      "ratio-03.jsonl.gz": "b254aec8a565709342f31bb509137c3bf17a247ad0a72d360d2b14f0717d4b29"
+    }
+  },
+  "validation": {
+    "windows": 650,
+    "parts": {
+      "validation-00.jsonl.gz": "0a70d61ebcd3fd6ad4a4ce35b45b21edf363a636459b2c9e3da92cdbea3219e8",
+      "validation-01.jsonl.gz": "afc2836478ceb788d428d6d20840fb6fd98c924eb515edec15ea27377421e61d"
+    }
+  },
+  "generalization": {
+    "windows": 400,
+    "parts": {
+      "generalization-00.jsonl.gz": "0833f7b968187e48e6b6800b0a746bc7844b1dda4050b9b8c9543950ddf943e8",
+      "generalization-01.jsonl.gz": "ea0d78d95f6744218f98ff333061eb6d3358a77b6efdd193f82b3c6db9a94551"
+    }
+  },
+  "granularity": {
+    "windows": 288,
+    "parts": {
+      "granularity-00.jsonl.gz": "6b28ab6340d2c51a1b47a44e9639f78ed58cb5ed559ca1b88a032261877e13e3"
+    }
+  },
+  "grancheck": {
+    "windows": 185,
+    "parts": {
+      "grancheck-00.jsonl.gz": "6fd8bd250cb0a2c94741430acf6a8e7c727907488ffa7b2dbf7d5f7aeb601899"
+    }
+  },
+  "asymmetric": {
+    "windows": 150,
+    "parts": {
+      "asymmetric-00.jsonl.gz": "a04d275925ec6a392e0c87d76bf7e27fe2684c683f43e4606e0390a18e8e4654"
+    }
+  },
+  "rankcheck": {
+    "windows": 100,
+    "parts": {
+      "rankcheck-00.jsonl.gz": "a8da8a667ed9a3559ba88b7bcafe3b0b78a8948b94734db6ec5165b670ac26af"
+    }
+  },
+  "readcostpilot": {
+    "windows": 160,
+    "parts": {
+      "readcostpilot-00.jsonl.gz": "fcadc95583fbc1d283868d74e7e14330ea81e907153dd7763aa0a04aeb9de933"
+    }
+  },
+  "readcost": {
+    "windows": 160,
+    "parts": {
+      "readcost-00.jsonl.gz": "f0d7c34b6483872081fdea360832eef024cc3f840fa9bc7d0f48f5c74f5a0c18"
+    }
+  },
+  "readdepth": {
+    "windows": 68,
+    "parts": {
+      "readdepth-00.jsonl.gz": "68b72d793bba4812e5ec4d0debf738129f5dedd1fb2d892c35f3ae3a82121725"
+    }
+  },
+  "switch": {
+    "windows": 60,
+    "parts": {
+      "switch-00.jsonl.gz": "9ec163461f1a30413fa5e7c00baa4683837f210cd013a75e189e33b671404570",
+      "switch-01.jsonl.gz": "08d34a5eba2524309a0680e7ad71cf755eeb2511880775278cb723cb59ac6c23",
+      "switch-02.jsonl.gz": "da7bc76ef4fda479916782b2bc9bb688bd33005fad2c0807a0693849cd3debae",
+      "switch-03.jsonl.gz": "434f511abd4f8491fb44bdd8a92aa3b7efcdc57aa547a0da79631f5f088a6013"
+    }
+  }
+}

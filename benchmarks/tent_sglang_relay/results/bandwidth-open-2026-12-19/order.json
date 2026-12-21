@@ -1,0 +1,32 @@
+[
+  {
+    "direct": "d01",
+    "relay": "r01",
+    "shared": "s01"
+  },
+  {
+    "relay": "r02",
+    "shared": "s02",
+    "direct": "d02"
+  },
+  {
+    "shared": "s03",
+    "direct": "d03",
+    "relay": "r03"
+  },
+  {
+    "relay": "r04",
+    "direct": "d04",
+    "shared": "s04"
+  },
+  {
+    "direct": "d05",
+    "shared": "s05",
+    "relay": "r05"
+  },
+  {
+    "shared": "s06",
+    "relay": "r06",
+    "direct": "d06"
+  }
+]

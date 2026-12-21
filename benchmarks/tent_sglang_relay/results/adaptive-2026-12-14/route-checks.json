@@ -1,0 +1,151 @@
+{
+  "margin_us": 700,
+  "layer_bytes": 589824,
+  "ranks": {
+    "0": {
+      "34": {
+        "destination_gpu": "2",
+        "checked_bytes": 541458432,
+        "content_digests_sha256": "abe8f13ff68b230eca7579a95da19254778a4acf9bfa828bb23b40ce7a22b6aa",
+        "layer_calls": 27,
+        "layer_bytes": 20054016,
+        "planned_relay_bytes_per_layer": 0,
+        "direct_us": 1556.4,
+        "best_us": 869.751,
+        "admissions": {}
+      },
+      "35": {
+        "destination_gpu": "2",
+        "checked_bytes": 557383680,
+        "content_digests_sha256": "e56e152c72bed058eada2f2cc11b73a77b9f90d96b2cbe2c66f5384786f63a0f",
+        "layer_calls": 27,
+        "layer_bytes": 20643840,
+        "planned_relay_bytes_per_layer": 9437184,
+        "direct_us": 1602.17,
+        "best_us": 882.422,
+        "admissions": {
+          "0->2": {
+            "bytes": 254803968,
+            "requests": 432
+          }
+        }
+      },
+      "48": {
+        "destination_gpu": "2",
+        "checked_bytes": 764411904,
+        "content_digests_sha256": "cad9baf0dea9c3fb5239cdec48420db1eda96afc146b7b0e274b081899f73151",
+        "layer_calls": 27,
+        "layer_bytes": 28311552,
+        "planned_relay_bytes_per_layer": 12976128,
+        "direct_us": 2197.27,
+        "best_us": 1190.19,
+        "admissions": {
+          "0->2": {
+            "bytes": 350355456,
+            "requests": 594
+          }
+        }
+      }
+    },
+    "1": {
+      "34": {
+        "destination_gpu": "3",
+        "checked_bytes": 541458432,
+        "content_digests_sha256": "abe8f13ff68b230eca7579a95da19254778a4acf9bfa828bb23b40ce7a22b6aa",
+        "layer_calls": 27,
+        "layer_bytes": 20054016,
+        "planned_relay_bytes_per_layer": 0,
+        "direct_us": 1556.4,
+        "best_us": 869.751,
+        "admissions": {}
+      },
+      "35": {
+        "destination_gpu": "3",
+        "checked_bytes": 557383680,
+        "content_digests_sha256": "e56e152c72bed058eada2f2cc11b73a77b9f90d96b2cbe2c66f5384786f63a0f",
+        "layer_calls": 27,
+        "layer_bytes": 20643840,
+        "planned_relay_bytes_per_layer": 9437184,
+        "direct_us": 1602.17,
+        "best_us": 882.422,
+        "admissions": {
+          "1->3": {
+            "bytes": 254803968,
+            "requests": 432
+          }
+        }
+      },
+      "48": {
+        "destination_gpu": "3",
+        "checked_bytes": 764411904,
+        "content_digests_sha256": "cad9baf0dea9c3fb5239cdec48420db1eda96afc146b7b0e274b081899f73151",
+        "layer_calls": 27,
+        "layer_bytes": 28311552,
+        "planned_relay_bytes_per_layer": 12976128,
+        "direct_us": 2197.27,
+        "best_us": 1190.19,
+        "admissions": {
+          "1->3": {
+            "bytes": 350355456,
+            "requests": 594
+          }
+        }
+      }
+    }
+  },
+  "calibration_diagnostic": {
+    "margin_us": 540,
+    "plans": [
+      {
+        "rank": 0,
+        "remote_pages": 16,
+        "relay_bytes_per_layer": 0,
+        "layer_calls": 162
+      },
+      {
+        "rank": 0,
+        "remote_pages": 32,
+        "relay_bytes_per_layer": 8257536,
+        "layer_calls": 162
+      },
+      {
+        "rank": 0,
+        "remote_pages": 48,
+        "relay_bytes_per_layer": 12976128,
+        "layer_calls": 162
+      },
+      {
+        "rank": 1,
+        "remote_pages": 16,
+        "relay_bytes_per_layer": 0,
+        "layer_calls": 162
+      },
+      {
+        "rank": 1,
+        "remote_pages": 32,
+        "relay_bytes_per_layer": 8257536,
+        "layer_calls": 162
+      },
+      {
+        "rank": 1,
+        "remote_pages": 48,
+        "relay_bytes_per_layer": 12976128,
+        "layer_calls": 162
+      }
+    ],
+    "admissions": {
+      "1->3": {
+        "bytes": 3439853568,
+        "requests": 5832
+      },
+      "0->2": {
+        "bytes": 3439853568,
+        "requests": 5832
+      }
+    },
+    "donor_tx_bytes": [
+      3439855616,
+      3439854592
+    ]
+  }
+}

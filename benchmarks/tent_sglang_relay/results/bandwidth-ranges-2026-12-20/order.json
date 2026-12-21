@@ -1,0 +1,32 @@
+[
+  {
+    "direct": "d01",
+    "relay": "c01",
+    "ready": "r01"
+  },
+  {
+    "relay": "c02",
+    "ready": "r02",
+    "direct": "d02"
+  },
+  {
+    "ready": "r03",
+    "direct": "d03",
+    "relay": "c03"
+  },
+  {
+    "relay": "c04",
+    "direct": "d04",
+    "ready": "r04"
+  },
+  {
+    "direct": "d05",
+    "ready": "r05",
+    "relay": "c05"
+  },
+  {
+    "ready": "r06",
+    "relay": "c06",
+    "direct": "d06"
+  }
+]

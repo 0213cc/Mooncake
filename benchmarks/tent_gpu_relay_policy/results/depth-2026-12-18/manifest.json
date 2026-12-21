@@ -1,0 +1,402 @@
+{
+  "name": "TENT two-rank relay execution depth and fixed-ratio sweep",
+  "revision": "c8f773fdc173b0b53c94ce0c67ac6992dc65a790",
+  "dirty_tree": true,
+  "software": {
+    "kernel": "5.15.0-119-generic",
+    "gcc": "11.4.0",
+    "cuda": "12.8.61",
+    "driver": "590.48.01",
+    "python": "3.10.12",
+    "cmake": "3.22.1",
+    "build": "Release -O3 C++20",
+    "enabled": [
+      "USE_TENT",
+      "USE_CUDA",
+      "USE_RDMA",
+      "USE_TCP"
+    ],
+    "runtime_transports": [
+      "RDMA",
+      "NVLINK"
+    ],
+    "disabled": [
+      "WITH_STORE",
+      "WITH_STORE_GO",
+      "WITH_STORE_RS",
+      "WITH_STORE_RUST",
+      "WITH_EP",
+      "WITH_CONDUCTOR"
+    ]
+  },
+  "cpu": {
+    "model": "Intel(R) Xeon(R) Platinum 8468",
+    "numa_node": 1,
+    "cpus": "48-95,144-191"
+  },
+  "storage": {
+    "dram_gib": 112,
+    "first_touch_node": 1,
+    "anonymous_pages_node1": 29360157,
+    "rank_range_gib": 56,
+    "cpus": "50-67",
+    "gid_index": 0,
+    "nics": [
+      "mlx5_4",
+      "mlx5_5",
+      "mlx5_6",
+      "mlx5_7"
+    ],
+    "gpu_compute": false,
+    "bdf": [
+      "0000:ab:00.0",
+      "0000:bb:00.0",
+      "0000:cb:00.0",
+      "0000:db:00.0"
+    ],
+    "endpoint_store_cap_per_nic": 24,
+    "link_gbps_per_port": 400,
+    "link": "4X NDR",
+    "port": 1,
+    "notes": "Other pre-existing idle DRAM holder retained. Separate correctness holder before the timed suite. Re-registered the same 112 GiB in the second build before the ratio grid. All registered on NUMA node 1."
+  },
+  "receiver": {
+    "gpu": "NVIDIA H100 80GB HBM3",
+    "gpu_memory_mib": 81559,
+    "gpu_bdf": [
+      "0000:c1:00.0",
+      "0000:c2:00.0",
+      "0000:d6:00.0",
+      "0000:d9:00.0"
+    ],
+    "visible_devices": [
+      2,
+      3,
+      0,
+      1
+    ],
+    "nvlink": "NV18",
+    "pcie_max": "Gen5 x16",
+    "rank_cpus": [
+      "50-69",
+      "72-91"
+    ],
+    "collector_cpus": "48,49,70,71",
+    "gid_index": 0,
+    "nics": [
+      "mlx5_4",
+      "mlx5_5",
+      "mlx5_6",
+      "mlx5_7"
+    ],
+    "bdf": [
+      "0000:c7:00.0",
+      "0000:ca:00.0",
+      "0000:dc:00.0",
+      "0000:df:00.0"
+    ],
+    "topology_gpu_nic": [
+      [
+        "PXB",
+        "PXB",
+        "NODE",
+        "NODE"
+      ],
+      [
+        "PXB",
+        "PXB",
+        "NODE",
+        "NODE"
+      ],
+      [
+        "NODE",
+        "NODE",
+        "PXB",
+        "PXB"
+      ],
+      [
+        "NODE",
+        "NODE",
+        "PXB",
+        "PXB"
+      ]
+    ],
+    "link_gbps_per_port": 400,
+    "link": "4X NDR",
+    "port": 1,
+    "rdma_lanes": 6,
+    "direct_allowed": [
+      "mlx5_4",
+      "mlx5_5",
+      "mlx5_6",
+      "mlx5_7"
+    ],
+    "ingress": [
+      "mlx5_4",
+      "mlx5_5"
+    ],
+    "relay_gpu_physical": [
+      0,
+      1
+    ],
+    "destination_gpu_physical": [
+      2,
+      3
+    ],
+    "proxy_threads_per_rank": 8,
+    "chunk_bytes": 4194304,
+    "smart_scheduling": true,
+    "runtime_queue": false,
+    "max_failover_attempts": 0
+  },
+  "sha256": {
+    "workers_only/libtent_shared.so": "9c2787b6939e5e467cc3c1f63a8c669818bcf771b7d6567011b71eb7424a3bbf",
+    "bench": "b1ebccebb3310de1b0fb0eeeed55b4542d5ad758b4639aad824d9f510d7ced83",
+    "paths": "4be5b804652c46c15a2bcaa1f5180ba5b766120dd3b2c90803e765a5450a0739",
+    "libasio.so": "a06728ac9e1e3f63ff19603bf7efc0d4ab1998e71a2355ef2deaeb6fd1671f55",
+    "libtent_shared.so": "6194e16c5e48cc57339ca3d6a273f23ac2e6aaf3019719d01fd9c47f64aedf3a",
+    "libtent_cuda.so": "bfbc7eac6f062c4399dcfd8d27ef0fa8728952d546dcfb79b712065c387106be",
+    "libtent_metrics.so": "2545c386b005f72b02a439d9f61075fdf138a10ad9b6ea817eeead9c953ff73e"
+  },
+  "profile": {
+    "version": 1,
+    "direct_us_per_mib": 42.241997,
+    "shared_us_per_mib": 17.121089,
+    "relay_us_per_mib": 39.696539,
+    "startup_us": 208.92525,
+    "common_us_per_mib": 0,
+    "feedback_weight": 0.25,
+    "max_bias_us": 128,
+    "feedback_ttl_us": 10000,
+    "split_alignment": 65536,
+    "use_backlog": true,
+    "use_ingress": true
+  },
+  "study": {
+    "clock": "CLOCK_MONOTONIC",
+    "rate": "sum(payload_bytes) / ((max(rank_end_ns)-t0_ns) * 1e-9) / 2**30",
+    "telemetry_interval_s": 1,
+    "port_counters": "perfquery -x Data * 4",
+    "nvlink_counters": "nvidia-smi nvlink -gt d KiB * 1024",
+    "pcie_samples": "optional NVML PCIe RX/TX kB/s, short samples, endpoints excluded from median",
+    "address_generator": "std::mt19937_64(seed+rank), std::shuffle, 4KiB gap",
+    "guards": 64,
+    "profile_units": [
+      "MiB",
+      "us"
+    ],
+    "bootstrap_draws": 10000,
+    "bootstrap_seed": 1077,
+    "selection": "argmax of block median on the integer grid, smaller k breaks exact ties",
+    "screen_threshold": 0.98,
+    "report_note": "Additional probes use the same binaries with two Python changes. The summary labels fixed granularity points by eighths to distinguish single-owner prefixes and labels read-cost profiles separately. The rank-specific preflight check uses its assigned destination rank when no rank field is present. Other phases do not use these fields.",
+    "reader_identity": "From p1repair onward the short-lived readers request the same two RPC ports across restarts. These replace connection state in the holder. No changes to the production endpoint cache implementation. P1 repeats use the first reader binaries against the rebuilt holder. Phases suffixed pilot are excluded. The p1repair archive is provenance only and already included in mixed, mixsupply and mixwide. See retry-evidence.json.",
+    "fixed_reader_base": 45321,
+    "storage_restart_count_for_grid": 1,
+    "build_note": "First reader build through scatterpaths including p1repair, second build from checknew through readdepth. Only the changing-load test uses a separate new reader linked to exactly the same libraries. Fixed cases use the version 1 profile with a fixed fraction, and all controls in each stage share the same build.",
+    "background_build": "Low priority NUMA 0 CPUs 4 and 5 during parts of mixwide, mixwidepressure and paths, with readers and collectors on NUMA 1. The changing-load benchmark driver was compiled on CPU 4 at low priority from 13:05:46 to 13:05:55 UTC during the second block of the discarded pilot. No increase in CPU throttling.",
+    "phase_counts": {
+      "p0": 24,
+      "depth": 36,
+      "confirm": 60,
+      "pressure": 36,
+      "diagnostic": 16,
+      "sampling": 18,
+      "supply": 39,
+      "confirm2": 60,
+      "stretch": 60,
+      "stretchdiag": 16,
+      "refills": 12,
+      "mixed": 120,
+      "mixsupply": 36,
+      "testpaths": 10,
+      "workers": 70,
+      "workerstats": 28,
+      "widen": 60,
+      "maxcheck": 12,
+      "maxcheckdiag": 8,
+      "mixwide": 90,
+      "mixwidepressure": 27,
+      "mixdiagnostic": 48,
+      "paths": 180,
+      "scatterpaths": 54,
+      "checknew": 32,
+      "ratio": 1260,
+      "validation": 650,
+      "generalization": 400,
+      "granularity": 288,
+      "grancheck": 185,
+      "asymmetric": 150,
+      "rankcheck": 100,
+      "readcost": 160,
+      "readdepth": 68,
+      "switch": 60
+    },
+    "storage_probe": {
+      "interval_s": 10,
+      "start_utc": "2026-12-19T09:35:24Z",
+      "excluded": "readcostpilot",
+      "cause": "Unrelated GPU load ran on the storage host from 2026-12-19T08:44:22Z through 09:34:39Z, covering every readcostpilot window. Repeated all 160 in the same order from 09:35:41Z. No overlap with rankcheck or earlier reader windows from this job."
+    },
+    "phase_windows": 4473,
+    "original_plan_sha256": {
+      "p0": "302b955e2a41574f9f34e5fee28771900dba526e9b27438645d46af1b500c3d5",
+      "depth": "d037eb485bc73a282b8bcb34f8c59169578169627373428c97e555bcbfa33554",
+      "confirm": "c72ce383da168f9afb6c30f39c472e81a640b2705da3ab9ae33997de269121f5",
+      "pressure": "661137a5c8ac715fa9ef10da65419455e2f908d9cdc3f81cf58cde243a7edf1b",
+      "diagnostic": "6486e745d1aa418ed8977e9e99befe6ddf0a0694c6be592b036169a0f0e24aef",
+      "sampling": "3bef127f9cf02b506b62df79a639ab68ee1904bc363ac0a9b6e045844cee15d7",
+      "supply": "8eca8e6575e41d2921ee193ee06230d6b1fe5acdc298a60520dbfe1a22def0dd",
+      "confirm2": "68cc333a21f4490b70b5ad03344480e2bf481c4bb9cf3031161efaf8b75b5378",
+      "stretch": "9b3d217c6fca21aee2705e939e908588ecd60a09fbfcb5cd754087781cca7280",
+      "stretchdiag": "49534d197add00ea2f18376a988406f99af03e36b31f40cabd78e1b59b6085d0",
+      "refills": "12f83cfd4d813589d36154d758fb6e652e7ca09b9f93a874c6efce03429038fd",
+      "mixed": "beb2b937b78ace4fdbab2fcb69d1c830fb8085c6b5245e98a2f74d311421d1cb",
+      "mixsupply": "71f7b5a5526a1cd5bb0f22d263f42630b8c3dbb97e49ddf4f778a085ed98aaf6",
+      "testpaths": "22edc8c4e853c42b1d5e6d0e73e101a0c2ad71eed7096fc5a2b63dda9506641a",
+      "workers": "435b98bd195773b5b7960e74f25875f8fbe34da855a973a62ad66e60d60c1083",
+      "workerstats": "351914525e57b24546572a79fada3999f946a8067a6d287a9c71c9bcaf474cbf",
+      "widen": "2bebb3ebe89d26f2b671dc142c2c4b468f9327544f399b31cbdca02b352c81e3",
+      "maxcheck": "5dfe10af47ded6e0d65886711c75e554f12f2e3ed8120c0594d283fb3de7708b",
+      "maxcheckdiag": "61fa5c823a166ffae524122c88a5c4fafb670aea2823cd31aa9fbb2b24e42886",
+      "mixwide": "df4144a2fe3bc00ee9a700cd8db9e0c7364469a8c778b231fe99ee645945c06a",
+      "mixwidepressure": "cc3618550d2689448380e91e1234e4200ee50ccd33d9325f932f69d0b379a877",
+      "mixdiagnostic": "9face26b5e56937f988be1c8c8f5a3e68399f37742c4d769dba89983a0ab6d49",
+      "paths": "9a4cb75611ab045661e741211b1ceb08dfd00b550cc9a5448b7bed98823c0cdb",
+      "scatterpaths": "1326258120d847da125a592ab386dec725ad79e4a781f369f60a27e2c3d51f39",
+      "checknew": "194d61050290e332d4d255898552a103047f9ee3fd3ebd20cb7a2346b0cb4ac6",
+      "ratio": "99a43cba6e933792ea546a75e1510795463a682efd2222aa3f3a69f0cef62e00",
+      "validation": "8267fef89d5a6a32d73cd37b75938c17cc78e15e10b24b678bd25ff5f36e77e2",
+      "generalization": "26755e65b4839cee39ca1e3c5e7e1e3e8b440681bff8e9abf66c618d44599592",
+      "granularity": "2bab2c10fa66db1e73e88f51f3571a9bd61974f31ba8d41a77a379da04de6cc4",
+      "grancheck": "9b82fee2382719a36c439a8079a04c3626ee0f0032771d34177694ad69194f24",
+      "asymmetric": "4ed56c1d15b0f46b2e76181738da6719df7378acf9ee441900c527e170c42037",
+      "rankcheck": "7a826aee21035cbb9b2f317ee0030c10a7ce3cb0e87397d170461e5347d873a3",
+      "readcost": "641baaa0d430e72b4d7f8969efe81be230a76d44c821aec88a72a0dd4af377cf",
+      "readdepth": "3e6f704455172cac2db6d959a342ff4d9a319196fd4d9b75dc5f5393f8f5006a",
+      "switch": "9424ccce25f64dbf4ede5554faa9a82faf86622c25d186aa72cd1ac02c3e6e33"
+    }
+  },
+  "tests": {
+    "python_cases_passed": 24,
+    "switch_python_cases_passed": 25,
+    "fixed_rpc_runner_python_cases_passed": 26,
+    "rank_preflight_python_cases_passed": 1,
+    "statistics_python_cases_passed": 4,
+    "retest_python_cases_passed": 2,
+    "probe_python_cases_passed": 3,
+    "final_transfer_python_cases_passed": 42,
+    "serving_harness_python_cases_passed": 45,
+    "serving_sensitivity_python_cases_passed": 2,
+    "ctest_targets": 11,
+    "original_gtest_cases_passed": 263,
+    "gtest_cases_passed_from_ratio": 264,
+    "p0_hardware_windows": 24,
+    "p0_hardware_windows_from_ratio": 32
+  },
+  "analysis_sha256": {
+    "benchmarks/tent_gpu_relay_policy/compare_bandwidth.py": "09c11cdef45d89b64c4d307d777ab18387b5b6c2f6ee4e0ba6a97716937d2609",
+    "benchmarks/tent_gpu_relay_policy/plot_bandwidth_validation.py": "cada68cb5a251c04e435674f1a4031d16c3ff8cb8f62b902010041b65529cbe8",
+    "benchmarks/tent_gpu_relay_policy/plot_bandwidth_probes.py": "74ae36bbe1e086fefee80d9cc3196fdd54b35d2d2def2622c90f8a926f4caea2",
+    "benchmarks/tent_gpu_relay_policy/verify_bandwidth_retest.py": "42e4c1f5a7c050700789c10ecb384eb9aefee5cb0c276ead42f2777b09be6c65",
+    "benchmarks/tent_gpu_relay_policy/probe_bandwidth.py": "4c7de04ef475d3d387186b03f56add35eadf3d6515f8e2b79e267a8b78e2eae4",
+    "benchmarks/tent_gpu_relay_policy/read_cost.py": "d3d0c60f9422ceb43dca1be6126d8c45b89657d0e0229014e33a40b984e3c7c8",
+    "benchmarks/tent_gpu_relay_policy/read_depth.py": "8d52e1c64370789afe0f7f2f6820ee6e3c8331fe6c126b0eac3747fd58749dc7"
+  },
+  "source_sha256": {
+    "policy/bandwidth-profile.json": "5437ba28103097f42121231801a23092fc372381b4b37e04c6334738a23b253f",
+    "benchmarks/tent_gpu_relay_policy/bandwidth_calibrate.py": "d3cc9cce246c28185b6177b31a89bfdd6dcbb92721b8e33424925642d6cd53c1",
+    "benchmarks/tent_gpu_relay_policy/bandwidth_config.py": "15895613eca0ff3bf782eeed9a6b930def31100a8c203c4e94dda77283694f70",
+    "benchmarks/tent_gpu_relay_policy/bandwidth_plan.py": "918ffb23cc84886100446487093c5ab1f6573851db86d43ffff3962284643322",
+    "benchmarks/tent_gpu_relay_policy/bandwidth_plots.py": "794257cb664e6bd61d9298fce822be819ad6ab6e5f5288184508f7e190e8b786",
+    "benchmarks/tent_gpu_relay_policy/bandwidth_run.py": "12427777f04a97cdbf7398ff1f50cb4726d868317c6dd95e01786a6d873e99d1",
+    "benchmarks/tent_gpu_relay_policy/bandwidth_study.py": "1fb8a32d0b244fc6a42db12c330cae5837e9e78d3a1b494b992afb9c866a9c4f",
+    "benchmarks/tent_gpu_relay_policy/bandwidth_summary.py": "3d391253f0f2271f764834d58b50b8431091c7c017f18e6b6d3814dfe2d12fd5",
+    "benchmarks/tent_gpu_relay_policy/bandwidth_switch.py": "3164e0b96012ad77ea952e7980f281e8e6ce14674bd68321a36c99bce62c71aa",
+    "benchmarks/tent_gpu_relay_policy/bandwidth_bench.cpp": "cfa4f926b7121de406d4853690b9e883bd747d723823afd1a0a2c37263277d86",
+    "benchmarks/tent_gpu_relay_policy/bandwidth_paths.cpp": "348ad83c59e78c55849c02dd795fa34fc974be4d9a895a035d7a17f8d9c0b4b3",
+    "benchmarks/tent_gpu_relay_policy/bandwidth_io.h": "f79d13a89be5805447cdc675f5a45eec98746c212591ad9badfddadab14278da",
+    "benchmarks/tent_gpu_relay_policy/build_bandwidth.sh": "4af5f8df0ca1f9ec88ab7584bdc6bbb30249158226fa47edffe4d0a64429cccb",
+    "benchmarks/tent_gpu_relay_policy/build_worker_control.py": "482bd375e3fa092b8b9e11684640a5902f40f0347532f08b551c3719ef6468f1",
+    "mooncake-transfer-engine/tent/include/tent/common/relay_rail.h": "1a9f020238a74313c820831594491783be66668149ba1e513b99f671db0fb2e8",
+    "mooncake-transfer-engine/tent/include/tent/common/types.h": "34bd1bb0b8f8abfe15cdff7b7f5d58ef23678ebc7dba17640b6d311b44c0f35e",
+    "mooncake-transfer-engine/tent/include/tent/runtime/adaptive_relay.h": "5127c09ed77158fd444577687dec8580f32fcd7f4250107e28ae735d18501c1e",
+    "mooncake-transfer-engine/tent/include/tent/runtime/bandwidth_relay.h": "98279e0b0c73cae179e8f3aa7344086b94c022428938ceea02ce3aedd91f18cf",
+    "mooncake-transfer-engine/tent/include/tent/runtime/proxy_manager.h": "6faa9a129d8ef04731b02ee658b4c7ca81b313df8755359e82a318bd851c015c",
+    "mooncake-transfer-engine/tent/include/tent/runtime/transfer_engine_impl.h": "9289334b167adf31702b6d38ef00cfb24863f70a0d1be8665fa27e6754202367",
+    "mooncake-transfer-engine/tent/include/tent/runtime/transport.h": "404d32b0dc22973144d46db1290f8dec3a364d0e94378b3922ffbc7a46dc1db5",
+    "mooncake-transfer-engine/tent/include/tent/runtime/transport_selector.h": "1e0052fe8c8ce5c3f80da54bb22a2b3a7617e3f495f66f0b4acc702580c01393",
+    "mooncake-transfer-engine/tent/include/tent/transfer_engine.h": "fa10023ee1d60d50e7dcc92e12a0fc4877f87bab9b67cb754cc90ccc7a77bbb1",
+    "mooncake-transfer-engine/tent/include/tent/transport/rdma/quota.h": "1fc5c112c0f349b72b3352b61f368d8bdd0f07659644b2d06659916320bf8d36",
+    "mooncake-transfer-engine/tent/include/tent/transport/rdma/rdma_transport.h": "ee9fab574e34d062bcc020e154e609d7fcdc73c7a479a8abc39a7eb95b0531fb",
+    "mooncake-transfer-engine/tent/src/common/relay_rail.cpp": "e2e49c33203d59e454f8e38921d37e12c1e3cf66887d4f6622400219a71fabb8",
+    "mooncake-transfer-engine/tent/src/runtime/bandwidth_relay.cpp": "da5da91cf8fd201c2e27067be5be0da39a7bebe277c66c58ae79f28746c5ce0f",
+    "mooncake-transfer-engine/tent/src/runtime/proxy_manager.cpp": "cde4d63677f4be77959e32e9f30080ed37de80686792bc29144d278a9a96d705",
+    "mooncake-transfer-engine/tent/src/runtime/transfer_engine_impl.cpp": "74e4dda545d390e02c69e6c8acee8ddadfba6ed837a73880c0bcd5b2b2e39152",
+    "mooncake-transfer-engine/tent/src/runtime/transport_selector.cpp": "792d40b8a5d96e661a61df8a74f3d47376f59c1ac08e29e074d3aaf5e6aebac5",
+    "mooncake-transfer-engine/tent/src/transfer_engine.cpp": "ac760e62cdeb51df205e622dc73dc4123ec6ed8dc8c56fbeaab903408863c5e4",
+    "mooncake-transfer-engine/tent/src/transport/rdma/quota.cpp": "1bf8926a27ca72154b5a29181560f157015512ea8a7d35e2e341227f34ef4b26",
+    "mooncake-transfer-engine/tent/src/transport/rdma/rdma_transport.cpp": "f23f4f73a2d08c5d3ef28a1e6970bbb016846b58e249ddd9c82a07e2a79af4d6",
+    "mooncake-transfer-engine/tent/src/transport/rdma/workers.cpp": "8b57ff9ba986f73e3c587bc7ae835e48a357e620343529b2efba625207020017",
+    "mooncake-transfer-engine/tent/tests/CMakeLists.txt": "49e99ba9f0fab4b2f39db1a11a9758fc8090fb03e2818d8f63d7815983527fb6",
+    "mooncake-transfer-engine/tent/tests/bandwidth_relay_test.cpp": "821a0ba1b97690547cda3786dda3336776d48022a687f75f7c375071acc67abc",
+    "mooncake-transfer-engine/tent/tests/device_selector_test.cpp": "4f6ad7ed9d463e074e0d304d8d6a086aaa6392d150fd28112f9930fb0844a5ef",
+    "mooncake-transfer-engine/tent/tests/proxy_shutdown_timeout_test.cpp": "011b998e2c26b653bb0240d6c9174618e45ef642fe72cd228d3c39469a61dff6",
+    "mooncake-transfer-engine/tent/tests/transport_selector_test.cpp": "d7a78f717f99d3f175822ae07a95b826494bc67ed44e62e2cfcda1b6cdfd0a68"
+  },
+  "initial_build_changes": {
+    "benchmarks/tent_gpu_relay_policy/bandwidth_config.py": "1b92a0fe7950dc29e6cebecd80ee7b647a374428d260c48389fb4c15cd3c2255",
+    "benchmarks/tent_gpu_relay_policy/bandwidth_plots.py": "94afac3f85263f29fc8693b3495bfcb6e9e5226c2ee7d7356590f197e72d316a",
+    "benchmarks/tent_gpu_relay_policy/bandwidth_run.py": "72578411d5576f557db2b81ad74a5fccd5d69eda9e5291e17d1999db59820d2c",
+    "benchmarks/tent_gpu_relay_policy/bandwidth_study.py": "e6c775f6b6acec6159caa79b4116b9fddbc3a9cbabddf9545a2cb24bd89d156d",
+    "benchmarks/tent_gpu_relay_policy/bandwidth_summary.py": "83720271a6a8ccc5d802ea016b060e256f518f49878ead97c0a883516149c292",
+    "benchmarks/tent_gpu_relay_policy/bandwidth_bench.cpp": "2ae5e87aa7342c230b569535e9443785554286a843c269a12bc91dcdb0160009",
+    "mooncake-transfer-engine/tent/include/tent/runtime/bandwidth_relay.h": "12830ee5424cdaaac9d13d419b8d765d1b44d42d7cd4b56417e4af9fd78fda39",
+    "mooncake-transfer-engine/tent/src/runtime/bandwidth_relay.cpp": "e89e45c42e78d0c2300a86b9e210462c2b3b098c07441b24475e6a8116c9aebc",
+    "mooncake-transfer-engine/tent/src/runtime/transport_selector.cpp": "72b36aaf6535f2ed1fa478276309a893bc2fe0e3d0aa3b0e6c9388436de7ff7b",
+    "mooncake-transfer-engine/tent/tests/bandwidth_relay_test.cpp": "ec9e85d16972c61474bebe4c07ebffc4feacff9eca8e7cc6f9f4e3945d020782",
+    "mooncake-transfer-engine/tent/tests/transport_selector_test.cpp": "bb748abb9ee3d64cc16c5c7a4f409e54fe838992ca362068fae6ad44ece21680"
+  },
+  "steady_runner_before_probes": {
+    "benchmarks/tent_gpu_relay_policy/bandwidth_run.py": "f4289fb89cb4e209c787355b678705edc5ee296da0d558dea8ed2201a91ab8e6",
+    "benchmarks/tent_gpu_relay_policy/bandwidth_summary.py": "51acd257f09a2cc60dc2257f2c6db07bd83ac66ced6d552efb1f1ba52b24ba25"
+  },
+  "before_reader_port_fix": {
+    "benchmarks/tent_gpu_relay_policy/bandwidth_run.py": "106dae40e8badba4607f06fd878cc15756535b9244ea5cfa6cbf961863063e08"
+  },
+  "analysis_before_generalization_control": {
+    "benchmarks/tent_gpu_relay_policy/bandwidth_calibrate.py": "e37b29016b747e4b13e23952b8af7094617f4145a06b05c6fcbbb28d57e4a3af",
+    "benchmarks/tent_gpu_relay_policy/bandwidth_run.py": "05f2ed970eb81ec0e67a1bff8d6ee6a6d7bccb754c6151e5e810d89fcf705968",
+    "benchmarks/tent_gpu_relay_policy/bandwidth_study.py": "c12d72cd7262d7275ea4f51266d81d7db37d9981590c21263ec3a7dcfe0cb4ab",
+    "benchmarks/tent_gpu_relay_policy/bandwidth_summary.py": "83720271a6a8ccc5d802ea016b060e256f518f49878ead97c0a883516149c292",
+    "benchmarks/tent_gpu_relay_policy/bandwidth_bench.cpp": "2ae5e87aa7342c230b569535e9443785554286a843c269a12bc91dcdb0160009"
+  },
+  "steady_harness_sha256": {
+    "benchmarks/tent_gpu_relay_policy/bandwidth_run.py": "05f2ed970eb81ec0e67a1bff8d6ee6a6d7bccb754c6151e5e810d89fcf705968",
+    "benchmarks/tent_gpu_relay_policy/bandwidth_study.py": "d37e7fafc923460e6705999c44f6af285187258f4f9727d79de437f3d034ed3b",
+    "benchmarks/tent_gpu_relay_policy/bandwidth_summary.py": "83720271a6a8ccc5d802ea016b060e256f518f49878ead97c0a883516149c292",
+    "benchmarks/tent_gpu_relay_policy/bandwidth_bench.cpp": "2ae5e87aa7342c230b569535e9443785554286a843c269a12bc91dcdb0160009"
+  },
+  "switch_bench_sha256": "83b47d4a2b1297e12684d562ef9f6509d3de315151bc1da259952901851c4fae",
+  "sha256_from_ratio": {
+    "bench": "3b51faa56529a3fb4cdc2c9ba3de0755378512cbd0ae77a46bee2055492e3063",
+    "paths": "3b3daaaa8b40ffc9d019bdab934974f378da3363d388d60e6f4000ead95aa80d",
+    "libasio.so": "ee3e4bdaa8e9dae13282cc9b2477cde8b77651c5c070e3dcbc986a7ad010cda7",
+    "libtent_cuda.so": "bb17ee29ce34fd8a783efb561c0ea970dec013ce3366e440e8365f8f56fa78c5",
+    "libtent_metrics.so": "6155086a3cb65b5d3551bd8c1a8027eb07039c67f6e7b2f15572f2056d7aa782",
+    "libtent_shared.so": "fdc2aa05d69a1a89a8b16cbbc91565b6315158ee85389e1f082b6fb7d289b0f5"
+  },
+  "calibrated": {
+    "version": 2,
+    "split_alignment": 65536,
+    "isolated": {
+      "share": 0.5,
+      "offset_bytes": 1835008
+    },
+    "pipelined": {
+      "share": 0.359375,
+      "offset_bytes": 0
+    }
+  },
+  "deploy_depth": 1
+}

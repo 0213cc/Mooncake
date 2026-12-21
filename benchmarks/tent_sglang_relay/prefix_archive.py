@@ -91,9 +91,12 @@ def archive(root, destination, phase, arms, interrupted):
         warmed_pages=len(pages),
         final_placement_checked=not interrupted,
         page_bytes=27 * 589824,
-        background_before=(seed / "before-pause.csv").read_text().splitlines(),
-        background_paused=(seed / "after-pause.csv").read_text().splitlines(),
     )
+    if (seed / "paused-processes.txt").is_file():
+        setup.update(
+            background_before=(seed / "before-pause.csv").read_text().splitlines(),
+            background_paused=(seed / "after-pause.csv").read_text().splitlines(),
+        )
     write(destination / "setup.json", setup)
     for arm in arms:
         folder = destination / arm
@@ -163,7 +166,7 @@ if __name__ == "__main__":
     parser.add_argument(
         "--arms",
         nargs="+",
-        choices=("direct4", "relay25", "relay50"),
+        choices=("direct4", "relay25", "relay50", "adaptive"),
         default=("direct4", "relay25", "relay50"),
     )
     parser.add_argument("--interrupted", action="store_true")

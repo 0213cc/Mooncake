@@ -265,6 +265,43 @@ def compare(baseline, alternative, tier, paired):
     )
 
 
+def verify_page_check(arm, rank, check, reference, expected_reads=None):
+    require(
+        len(reference) >= 8
+        and check["checked_bytes"] == len(reference) * PAGE_BYTES
+        and check["page_sha256"] == reference
+        and int(check["destination_gpu"]) == rank + 2,
+        "Stored page digest or destination mismatch",
+    )
+    routes = check["relay_admissions"]
+    hop = f"{rank}->{rank + 2}"
+    if arm == "direct4":
+        require(not routes, "Unexpected direct-path relay admission")
+    else:
+        require(
+            set(routes) == {hop}
+            and routes[hop]["requests"] > 0
+            and routes[hop]["bytes"] == routes[hop]["requests"] * LAYER_BYTES,
+            "Content check did not exercise the requested relay hop",
+        )
+    if expected_reads is not None:
+        require(
+            len(reference) == 48
+            and routes.get(hop, {}).get("requests", 0) == LAYERS * expected_reads[arm],
+            f"Unexpected 48-page relay count for {arm} rank {rank}",
+        )
+
+
+def verify_pages(root, names, expected_reads=None):
+    reference = None
+    for arm in names:
+        for rank in range(2):
+            check = json.loads((root / arm / f"byte-{rank}.json").read_text())
+            if reference is None:
+                reference = check["page_sha256"]
+            verify_page_check(arm, rank, check, reference, expected_reads)
+
+
 def summarize_phase(root, phase):
     cases = {
         (row["trace_row"], row["target"]): row
@@ -273,37 +310,46 @@ def summarize_phase(root, phase):
     remote = dict(records(root / "placement.jsonl.gz"))
     baseline = {}
     arms = {}
-    for arm in ("direct4", "relay25", "relay50"):
+    names = ["direct4"]
+    if (root / "relay25").is_dir() or (root / "relay50").is_dir():
+        names.extend(["relay25", "relay50"])
+    if (root / "adaptive").is_dir():
+        names.append("adaptive")
+    require(len(names) > 1, "No comparison arm")
+    verify_pages(root, names)
+    binding = None
+    for arm in names:
+        for rank in range(2):
+            serving = json.loads((root / arm / f"rank-{rank}.json").read_text())[
+                "serving"
+            ]
+            if binding is None:
+                binding = serving["binding_sha256"]
+            require(
+                serving["binding_sha256"] == binding
+                and serving["native_range_reads"] == "1"
+                and serving["tp_rank"] == serving["gpu_id"] == rank,
+                "Inconsistent serving build, Store mode or rank",
+            )
         stats, ledger = measure(root / arm, cases, remote, phase == "pairs")
-        if arm == "direct4":
+        if arm == "direct4" or (arm == "adaptive" and phase == "singles"):
             require(
                 stats["donor_tx_bytes"] == [0, 0],
                 "Unexpected direct-path donor traffic",
             )
-            baseline = ledger
         else:
             require(
                 all(size > 0 for size in stats["donor_tx_bytes"]),
                 "Missing NVLink donor traffic",
             )
+        if arm == "direct4":
+            baseline = ledger
+        else:
             stats["compared_to_direct"] = {
                 tier: compare(baseline, ledger, tier, phase == "pairs")
                 for tier in TIERS
             }
         arms[arm] = stats
-    checks = [
-        json.loads((root / arm / f"byte-{rank}.json").read_text())
-        for arm in ("direct4", "relay25", "relay50")
-        for rank in range(2)
-    ]
-    require(
-        all(
-            check["checked_bytes"] == 8 * PAGE_BYTES
-            and check["page_sha256"] == checks[0]["page_sha256"]
-            for check in checks
-        ),
-        "Stored page digest mismatch",
-    )
     return arms
 
 
@@ -315,12 +361,15 @@ def plot_deltas(summary, destination):
     )
     panels = [("singles", "One request"), ("pairs", "Two requests in one linker batch")]
     series = [
-        ("relay25", "25% relay", 0.10, "o", "#27578b"),
-        ("relay50", "50% relay", -0.10, "s", "#aa5126"),
+        ("relay25", "25% relay", 0.15, "o", "#27578b"),
+        ("relay50", "50% relay", -0.15, "s", "#aa5126"),
+        ("adaptive", "Adaptive relay", 0, "D", "#157353"),
     ]
     for axis, (phase, title) in zip(axes, panels, strict=True):
         axis.axvline(0, color="0.5", linestyle="--", linewidth=1)
         for arm, label, offset, marker, color in series:
+            if arm not in summary[phase]:
+                continue
             estimates = summary[phase][arm]["compared_to_direct"]
             points = [estimates[tier]["mean_paired_ttft_delta_ms"] for tier in TIERS]
             bounds = [estimates[tier]["cluster_bootstrap_95_ms"] for tier in TIERS]

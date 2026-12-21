@@ -1,0 +1,140 @@
+{
+  "br12-0-16": {
+    "admissions": {},
+    "layer_calls": 27,
+    "planned_bytes_per_layer": 0,
+    "direct_us": 732.422,
+    "best_us": 457.764,
+    "checked_bytes": 254803968,
+    "page_digests_sha256": "49b8a0b4cffbda16c4f7dd7b3d55aeb3009611f33e987cb1982f4134c73c6221"
+  },
+  "br12-1-16": {
+    "admissions": {},
+    "layer_calls": 27,
+    "planned_bytes_per_layer": 0,
+    "direct_us": 732.422,
+    "best_us": 457.764,
+    "checked_bytes": 254803968,
+    "page_digests_sha256": "49b8a0b4cffbda16c4f7dd7b3d55aeb3009611f33e987cb1982f4134c73c6221"
+  },
+  "br16-0-16": {
+    "admissions": {},
+    "layer_calls": 27,
+    "planned_bytes_per_layer": 0,
+    "direct_us": 732.422,
+    "best_us": 411.987,
+    "checked_bytes": 254803968,
+    "page_digests_sha256": "49b8a0b4cffbda16c4f7dd7b3d55aeb3009611f33e987cb1982f4134c73c6221"
+  },
+  "br16-1-16": {
+    "admissions": {},
+    "layer_calls": 27,
+    "planned_bytes_per_layer": 0,
+    "direct_us": 732.422,
+    "best_us": 411.987,
+    "checked_bytes": 254803968,
+    "page_digests_sha256": "49b8a0b4cffbda16c4f7dd7b3d55aeb3009611f33e987cb1982f4134c73c6221"
+  },
+  "br12-0-32": {
+    "admissions": {},
+    "layer_calls": 27,
+    "planned_bytes_per_layer": 0,
+    "direct_us": 1464.84,
+    "best_us": 823.975,
+    "checked_bytes": 509607936,
+    "page_digests_sha256": "a817c5da3c64791b477c52dc8e3b7d283520412511ed14609e132c0a08a61296"
+  },
+  "br12-1-32": {
+    "admissions": {},
+    "layer_calls": 27,
+    "planned_bytes_per_layer": 0,
+    "direct_us": 1464.84,
+    "best_us": 823.975,
+    "checked_bytes": 509607936,
+    "page_digests_sha256": "a817c5da3c64791b477c52dc8e3b7d283520412511ed14609e132c0a08a61296"
+  },
+  "br16-0-32": {
+    "admissions": {
+      "0->2": {
+        "bytes": 254803968,
+        "requests": 432
+      }
+    },
+    "layer_calls": 27,
+    "planned_bytes_per_layer": 9437184,
+    "direct_us": 1464.84,
+    "best_us": 732.422,
+    "checked_bytes": 509607936,
+    "page_digests_sha256": "a817c5da3c64791b477c52dc8e3b7d283520412511ed14609e132c0a08a61296"
+  },
+  "br16-1-32": {
+    "admissions": {
+      "1->3": {
+        "bytes": 254803968,
+        "requests": 432
+      }
+    },
+    "layer_calls": 27,
+    "planned_bytes_per_layer": 9437184,
+    "direct_us": 1464.84,
+    "best_us": 732.422,
+    "checked_bytes": 509607936,
+    "page_digests_sha256": "a817c5da3c64791b477c52dc8e3b7d283520412511ed14609e132c0a08a61296"
+  },
+  "br12-0-48": {
+    "admissions": {
+      "0->2": {
+        "bytes": 350355456,
+        "requests": 594
+      }
+    },
+    "layer_calls": 27,
+    "planned_bytes_per_layer": 12976128,
+    "direct_us": 2197.27,
+    "best_us": 1190.19,
+    "checked_bytes": 764411904,
+    "page_digests_sha256": "6264189ef8dcab5ffbf27873813c3682af66c398f2910671fbb30e0eb75dbcab"
+  },
+  "br12-1-48": {
+    "admissions": {
+      "1->3": {
+        "bytes": 350355456,
+        "requests": 594
+      }
+    },
+    "layer_calls": 27,
+    "planned_bytes_per_layer": 12976128,
+    "direct_us": 2197.27,
+    "best_us": 1190.19,
+    "checked_bytes": 764411904,
+    "page_digests_sha256": "6264189ef8dcab5ffbf27873813c3682af66c398f2910671fbb30e0eb75dbcab"
+  },
+  "br16-0-48": {
+    "admissions": {
+      "0->2": {
+        "bytes": 414056448,
+        "requests": 702
+      }
+    },
+    "layer_calls": 27,
+    "planned_bytes_per_layer": 15335424,
+    "direct_us": 2197.27,
+    "best_us": 1042.64,
+    "checked_bytes": 764411904,
+    "page_digests_sha256": "6264189ef8dcab5ffbf27873813c3682af66c398f2910671fbb30e0eb75dbcab"
+  },
+  "br16-1-48": {
+    "admissions": {
+      "1->3": {
+        "bytes": 414056448,
+        "requests": 702
+      }
+    },
+    "layer_calls": 27,
+    "planned_bytes_per_layer": 15335424,
+    "direct_us": 2197.27,
+    "best_us": 1042.64,
+    "checked_bytes": 764411904,
+    "page_digests_sha256": "6264189ef8dcab5ffbf27873813c3682af66c398f2910671fbb30e0eb75dbcab"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "split_alignment": 65536,
+  "isolated": {
+    "share": 0.375,
+    "offset_bytes": 0
+  },
+  "pipelined": {
+    "share": 0.375,
+    "offset_bytes": 0
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "error": "ValueError: Inconsistent streamed token IDs",
+  "mode": "direct",
+  "verified_restarts": 0,
+  "completed_inputs": 516,
+  "server_transport_warnings": 0,
+  "stream_interval": 1,
+  "incremental_streaming_output": false,
+  "diagnostic_calls": 480,
+  "diagnostic_inputs": 960,
+  "diagnostic_longer": 2,
+  "diagnostic_extra_frames": 6,
+  "validation_inputs": 52,
+  "validation_calls": 28,
+  "order_sha256": "a0a534234455bc8f2443ad891fd41bcf77f02ad11e2fc8d399ad7692ce0b81cd",
+  "source_sha256": "51f7f73eec5d71c876aed4c2b30144db564bd6d2346b2446236f7ddb835e0f85",
+  "driver_sha256": {
+    "http1": "84ecc759f8582ac4543414860abb2b8e03fa434c77a4237750f8c551d3f2f3cd",
+    "http2": "6775193236b096de178026c89487ee0df6567b5007c7b2bf1ab4db2385829998"
+  },
+  "raw_log_sha256": {
+    "db01/load.log": "245ca2c7d22525a6be2841d706207a1cd002f4a41da7fba57b04bb786dec44c1",
+    "db01/B.log": "1fed55a693bc4a6f989262e821d665d8c0db6828e0f7b4342d355a5a74c6ceb8",
+    "db01/requests.jsonl": "9f112fde48bd22afeae9b3f995c09c7217e30edf058e02d1a1581c9dafc7c93b",
+    "db01/open-monitor.jsonl": "ad8b3e8b424ae161fa56bf4df4d43a3eaee2b4a6daf91cd1d75a50fe492a14f2",
+    "wire.jsonl": "74565c5585fa60427132340e2655a4f32481187910faaed3eb31ce5fba0d2270",
+    "parse.check": "006faa9cd8fe87e077ebe3d35be076786fbebfa3a97452b06069b9edbc8e7a50"
+  }
+}

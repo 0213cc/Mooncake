@@ -1,0 +1,48 @@
+{
+  "config": {
+    "metadata_type": "p2p",
+    "log_level": "info",
+    "metrics": {
+      "enabled": false
+    },
+    "topology": {
+      "rdma_whitelist": [
+        "mlx5_4",
+        "mlx5_5",
+        "mlx5_6",
+        "mlx5_7"
+      ]
+    },
+    "transports": {
+      "rdma": {
+        "enable": true,
+        "device": {
+          "gid_index": 0
+        }
+      },
+      "nvlink": {
+        "enable": true
+      },
+      "tcp": {
+        "enable": false
+      },
+      "hp_tcp": {
+        "enable": false
+      },
+      "gds": {
+        "enable": false
+      },
+      "shm": {
+        "enable": false
+      }
+    }
+  },
+  "serving": {
+    "visible": "2,3,0,1",
+    "gpu_id": 0,
+    "tp_rank": 0,
+    "native_range_reads": "1",
+    "store_nics": "mlx5_4,mlx5_5,mlx5_6,mlx5_7",
+    "binding_sha256": "5e33dbaadabf82c682fe9cd8735aab31e07789dbe8bdc001e0dda34635cc31a8"
+  }
+}

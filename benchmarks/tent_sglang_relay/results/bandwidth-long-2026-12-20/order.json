@@ -1,0 +1,32 @@
+[
+  {
+    "direct": "dl01",
+    "relay": "cl01",
+    "fixed": "fl01"
+  },
+  {
+    "relay": "cl02",
+    "fixed": "fl02",
+    "direct": "dl02"
+  },
+  {
+    "fixed": "fl03",
+    "direct": "dl03",
+    "relay": "cl03"
+  },
+  {
+    "relay": "cl04",
+    "direct": "dl04",
+    "fixed": "fl04"
+  },
+  {
+    "direct": "dl05",
+    "fixed": "fl05",
+    "relay": "cl05"
+  },
+  {
+    "fixed": "fl06",
+    "relay": "cl06",
+    "direct": "dl06"
+  }
+]

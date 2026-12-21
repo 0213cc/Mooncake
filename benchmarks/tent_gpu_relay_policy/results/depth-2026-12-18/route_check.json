@@ -1,0 +1,12 @@
+{
+  "paths": {
+    "windows": 108,
+    "max_abs_gib_s": 0.0011823083780910792,
+    "max_abs_pct_of_goodput": 0.0006676733685632523
+  },
+  "scatterpaths": {
+    "windows": 36,
+    "max_abs_gib_s": 1.5841870748545261e-06,
+    "max_abs_pct_of_goodput": 3.4430460092261237e-06
+  }
+}

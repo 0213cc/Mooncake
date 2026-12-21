@@ -1,12 +1,67 @@
 import unittest
 import time
 
+from adaptive_load_summary import (
+    RELAY_READS_48,
+    expected_config,
+    full_batches,
+    verify_config,
+)
 from long_prefix import cumulative_frame
-from prefix_summary import LAYER_BYTES, LAYERS, PAGE_BYTES, audit_batch
+from prefix_summary import (
+    LAYER_BYTES,
+    LAYERS,
+    PAGE_BYTES,
+    audit_batch,
+    verify_page_check,
+)
 from replay import Stream
 
 
 class PrefixAuditTest(unittest.TestCase):
+    def test_sweep_rejects_swapped_bandwidth_or_changed_margin(self):
+        configs = {}
+        for rank in range(2):
+            config = expected_config("adaptive16", rank, "host")
+            del config["rpc_server_hostname"]
+            configs[str(rank)] = config
+        verify_config("adaptive16", configs)
+        with self.assertRaisesRegex(ValueError, "configuration"):
+            verify_config("adaptive", configs)
+        configs["1"]["policy"][0]["gpu_read_relay"]["adaptive"]["margin_us"] = 540
+        with self.assertRaisesRegex(ValueError, "configuration"):
+            verify_config("adaptive16", configs)
+
+    def test_sweep_requires_real_relay_admissions(self):
+        reference = {str(index): str(index) for index in range(48)}
+        check = dict(
+            page_sha256=reference,
+            checked_bytes=48 * PAGE_BYTES,
+            destination_gpu=2,
+            relay_admissions={},
+        )
+        verify_page_check("direct4", 0, check, reference, RELAY_READS_48)
+        with self.assertRaisesRegex(ValueError, "relay hop"):
+            verify_page_check("adaptive16", 0, check, reference, RELAY_READS_48)
+        check["relay_admissions"]["0->2"] = dict(requests=702, bytes=702 * LAYER_BYTES)
+        verify_page_check("adaptive16", 0, check, reference, RELAY_READS_48)
+        with self.assertRaisesRegex(ValueError, "relay count"):
+            verify_page_check("adaptive", 0, check, reference, RELAY_READS_48)
+
+    def test_full_pair_requires_all_layers_on_both_ranks(self):
+        pair = [
+            dict(batch_id=1, target=24, send_ns=10, end_ns=100, ttft_ms=duration)
+            for duration in (88, 89)
+        ]
+        layers = [
+            [10 + index, 11 + index, 48 * LAYER_BYTES, 0] for index in range(LAYERS)
+        ]
+        result = full_batches(pair, [layers, layers])
+        self.assertEqual(result[1][:2], (24, [88, 89]))
+        self.assertFalse(full_batches(pair, [layers, layers[:-1]]))
+        partial = [*layers[:-1], [50, 51, 24 * LAYER_BYTES, 0]]
+        self.assertFalse(full_batches(pair, [layers, partial]))
+
     def test_batched_cumulative_ids_can_advance_before_serialization(self):
         stream = Stream({}, time.monotonic())
         cumulative_frame(

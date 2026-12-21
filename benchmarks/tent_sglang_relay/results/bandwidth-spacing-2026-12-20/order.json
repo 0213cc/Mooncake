@@ -1,0 +1,26 @@
+[
+  {
+    "direct": "dp01",
+    "relay": "xp01"
+  },
+  {
+    "relay": "xp02",
+    "direct": "dp02"
+  },
+  {
+    "relay": "xp03",
+    "direct": "dp03"
+  },
+  {
+    "direct": "dp04",
+    "relay": "xp04"
+  },
+  {
+    "direct": "dp05",
+    "relay": "xp05"
+  },
+  {
+    "relay": "xp06",
+    "direct": "dp06"
+  }
+]

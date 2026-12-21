@@ -1,5 +1,13 @@
 # TENT 远端 DRAM 读取的 GPU 中转策略
 
+[下一阶段与数据存放](../../policy/README.md) · [12 月 18–20 日实验简表](../../policy/experiment-summary.md)
+
+当前两实例、四网卡的[带宽策略](../../policy/bandwidth.md)与[实验设计](../../policy/experiments.md)使用独立的 [TENT 配置生成器](bandwidth_config.py)。新配置默认不设中转字节和逻辑槽位配额。主测先用 100% 中转找出两跳带宽达到平台所需的每线程执行深度，再固定深度逐档扫描 0% 至 100% 的实转比例。参见[双机实测](results/depth-2026-12-18/README.md)与[复现指南](BANDWIDTH.md)。
+
+## 12 月 3 日的历史实验
+
+旧 reader 不能直接测量新策略。
+
 2026-12-03 在两台 RDMA 机器上测试了 `远端 DRAM → 本机 GPU0` 和 `远端 DRAM → 本机 GPU1 → NVLink → GPU0`。**对本次 GPU1 常驻 CUDA Graph 作业，选择 0% 中转。** 突发时让 25% 的大读走中转候选路径，GPU0 有效吞吐提高 8.75%，同时 GPU1 完成相同工作多花 2.62% 的时间，超过实验预设的 2% 减速预算。独立补测把分流降至 2%，GPU1 仍减速 2.50%，GPU0 吞吐下降 0.22%。
 
 四档突发补测关闭减速保护，按升序和降序各跑一次，以毫秒和秒记录 GPU1 完成相同工作的额外耗时。详见[突发分流与 GPU1 计算耗时](results/2026-12-03/burst-sweep/README.md)。

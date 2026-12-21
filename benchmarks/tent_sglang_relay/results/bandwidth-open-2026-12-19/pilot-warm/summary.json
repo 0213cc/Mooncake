@@ -1,0 +1,138 @@
+{
+  "original_plan": "06160970487701d3ca13cf67a643c9a3629fe0bccf73ff8878b283a194b8cc13",
+  "instance": "A",
+  "mode": "donor",
+  "exception": "Persistent backlog",
+  "requests": 2237,
+  "raw_sha256": "a0534ff875caf5ef5facb0658ef940c99a5f73d2ca9ceacf0090689b9e6400c8",
+  "progress": [
+    {
+      "t_s": 0.0,
+      "completed": 0,
+      "pending": 1
+    },
+    {
+      "t_s": 30.0,
+      "completed": 60,
+      "pending": 1
+    },
+    {
+      "t_s": 60.0,
+      "completed": 120,
+      "pending": 1
+    },
+    {
+      "t_s": 90.1,
+      "completed": 360,
+      "pending": 1
+    },
+    {
+      "t_s": 120.1,
+      "completed": 600,
+      "pending": 1
+    },
+    {
+      "t_s": 150.1,
+      "completed": 900,
+      "pending": 1
+    },
+    {
+      "t_s": 180.0,
+      "completed": 1200,
+      "pending": 1
+    },
+    {
+      "t_s": 210.1,
+      "completed": 1558,
+      "pending": 3
+    },
+    {
+      "t_s": 240.0,
+      "completed": 1917,
+      "pending": 4
+    }
+  ],
+  "start_ns": 1797697020401733632,
+  "last_end_s": 266.922664124,
+  "contiguous": true,
+  "windows": [
+    {
+      "t_s": 0,
+      "duration_s": 60,
+      "rate": 2,
+      "requests_recorded": 120,
+      "completed": 120,
+      "ttft_ms": 1573.1308167489867,
+      "queue_ms": 844.0654262900352,
+      "body_lag_ms": 1.2642630996803443
+    },
+    {
+      "t_s": 60,
+      "duration_s": 60,
+      "rate": 8,
+      "requests_recorded": 480,
+      "completed": 480,
+      "ttft_ms": 76.7088239469255,
+      "queue_ms": 1.9126644901310403,
+      "body_lag_ms": 1.1872646476452549
+    },
+    {
+      "t_s": 120,
+      "duration_s": 60,
+      "rate": 10,
+      "requests_recorded": 600,
+      "completed": 599,
+      "ttft_ms": 78.2448492757976,
+      "queue_ms": 2.267071964840094,
+      "body_lag_ms": 0.9942079956332842
+    },
+    {
+      "t_s": 180,
+      "duration_s": 60,
+      "rate": 12,
+      "requests_recorded": 720,
+      "completed": 717,
+      "ttft_ms": 224.96353547709683,
+      "queue_ms": 118.0205246899277,
+      "body_lag_ms": 1.0618412763708167
+    },
+    {
+      "t_s": 240,
+      "duration_s": 60,
+      "rate": 14,
+      "requests_recorded": 317,
+      "completed": 321,
+      "ttft_ms": 2309.988566624347,
+      "queue_ms": 2206.3159247278604,
+      "body_lag_ms": 1.0895595683096335
+    }
+  ],
+  "store": [
+    {
+      "rank": 0,
+      "raw_sha256": "f6290768c922f15054f487d1236d63f57afcf844d7b8f3d6245a4d57d6e4cdb6",
+      "sessions": 2119,
+      "by_pages": {
+        "42": 530,
+        "48": 1059,
+        "60": 530
+      },
+      "by_layers": {
+        "27": 2119
+      }
+    },
+    {
+      "rank": 1,
+      "raw_sha256": "fd51f72e784f3b62a6c0baf53af9a6151c3d6faa94a8415c2afe2ae95db3cbd2",
+      "sessions": 2119,
+      "by_pages": {
+        "42": 530,
+        "48": 1059,
+        "60": 530
+      },
+      "by_layers": {
+        "27": 2119
+      }
+    }
+  ]
+}

@@ -8,8 +8,20 @@ from pathlib import Path
 from urllib.request import urlopen
 
 
-def command(*args):
-    return subprocess.check_output(args, text=True, timeout=8)
+def command(*args, env=None):
+    return subprocess.check_output(args, text=True, timeout=8, env=env)
+
+
+def perfquery_environment():
+    library_path = os.environ.get("PERFQUERY_LD_LIBRARY_PATH")
+    if not library_path:
+        return None
+    environment = os.environ.copy()
+    current = environment.get("LD_LIBRARY_PATH")
+    environment["LD_LIBRARY_PATH"] = library_path + (
+        os.pathsep + current if current else ""
+    )
+    return environment
 
 
 def metrics(port):
@@ -28,7 +40,13 @@ def metrics(port):
 
 
 def nic_bytes(nic):
-    counters = command(os.environ.get("PERFQUERY", "perfquery"), "-x", "-C", nic)
+    counters = command(
+        os.environ.get("PERFQUERY", "perfquery"),
+        "-x",
+        "-C",
+        nic,
+        env=perfquery_environment(),
+    )
     return {
         field: 4 * int(re.search(rf"^{field}:\.+(\d+)$", counters, re.M)[1])
         for field in ("PortRcvData", "PortXmitData")

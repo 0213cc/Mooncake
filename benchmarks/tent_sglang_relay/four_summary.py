@@ -38,7 +38,10 @@ def summarize(root):
     for directory in sorted((root / "pilot").iterdir()):
         report["pilot"][directory.name] = measure(directory)
     baseline = baseline_serial = reference_pages = binding = None
-    for arm in ("direct4", "relay25", "relay50"):
+    arms = ["direct4", "relay25", "relay50"]
+    if (root / "adaptive").is_dir():
+        arms.append("adaptive")
+    for arm in arms:
         directory = root / arm / "replay"
         rows, stats = analyze_run(directory)
         requests = schedule(rows)
@@ -86,7 +89,9 @@ def summarize(root):
             baseline, baseline_serial = requests, serial
         capacity = measure(directory)
         tx = hardware["donor_tx_bytes"]
-        if (arm == "direct4" and any(tx)) or (arm != "direct4" and not all(tx)):
+        if (arm == "direct4" and any(tx)) or (
+            arm in ("relay25", "relay50") and not all(tx)
+        ):
             raise ValueError(f"Unexpected donor NVLink traffic in {arm}")
         bucket_deltas = []
         for bucket in range(10):

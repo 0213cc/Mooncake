@@ -1,0 +1,63 @@
+{
+  "versions": {
+    "sglang": "0.5.23",
+    "torch": "2.14.1",
+    "triton": "3.8.0",
+    "flashinfer-python": "0.7.2",
+    "transformers": "5.19.0",
+    "numpy": "2.3.5"
+  },
+  "python": "3.12.16",
+  "source_label": "SGLang_611a703",
+  "model": "DeepSeek-V2-Lite-Chat",
+  "model_config_sha256": "f346286b0f1c8b044252fd54cb4fa78b9fab6472a6e8bebb9edfe03d414ea03d",
+  "trace_sha256": "b8cbb061a85206d729d91cdc2981f43c9e0d99209dce588d3af5f7934408b9df",
+  "store_sha256": "d51d77db93f416951ad883ae84cedfd5a7fa739ec21a2bbd64027b45b72b5573",
+  "master_sha256": "3bf748398fe6c5b3d49ec44d62dafd8ce96057e69b483d7d0b56943ddc10ca9e",
+  "sglang_python_files": 4707,
+  "sglang_python_sha256": "d6395293aea6a3e1c7301f3f0acf19a276fcda4699fde7acc4f5d40bd531b197",
+  "harness": {
+    "adaptive_load_summary.py": "ba7bd8f99aae83a38c6073651bb1531dfec34d35b334e53edd1f036cea2fdc43",
+    "adaptive_preflight.py": "9423ac1f0e40a4e54a1ff81aabb0bac9b3fc9ba01f5f69dd4f27ef9f5dc15e0b",
+    "analyze.py": "840a8aaa56f1bb02da1ada4ca27a658b5e8011e7f772e1c194d601ef1069fb91",
+    "archive.py": "38afb1496a1a9d44aca15fe086d19d42cde0c516746fdaadd53450ed325015d8",
+    "bandwidth_replay.py": "e5f1454152e1d53150f66c1fa5faa5a72056eee4f6830fcf3627dcf22e04fc87",
+    "bandwidth_replay.sh": "cbc31cfa331404f0ecda6a7ece15833eadd29c09d64aeae7a9135d62492be066",
+    "capacity.py": "36d008ba5452029ba9aca1d120eeca8f5f8c00276abe1a7766bfad9940364a35",
+    "check_pages.py": "73896f14b53be515f0a2a23a522eb8c0adbcb38fdea967a86193ca1bed8f02a1",
+    "engine_config.py": "6630e82ff53f98475b2d9d2ed39d32848e2d241096cad372024acb8767e990d4",
+    "evidence.py": "6a8bd7c955d66db88efc2b0ecc4567f56f294f8056c6119f6978ba37816571b1",
+    "long_prefix.py": "9c74c0e693635ebd1f0b0308c27a5c4dc1c852c4be2fec2ab56a0a869fb414c4",
+    "monitor.py": "0f0fb961cf47ba0bb9e2220843c1161461bc42e79e4d9118b23a7adc3e4c3b6e",
+    "prefix_archive.py": "64d3d8f1767c91ef4c49a23885d894d4f3f21a25bfe9f14f0da9477eb9805848",
+    "prefix_arm.sh": "4618b7a5926b5f1b21070f3506d5ce2c0ec008ee671d374f85e033c76da08733",
+    "prefix_summary.py": "3aa5e7ad01f215d3d3020b84a16c0283d80b229ebb3e5b082ddee0e1c2c227b2",
+    "receiver.sh": "06143d70de0ecd11e9c78a186c21b6b22fc988acd55530728637b7b54e47291b",
+    "relay_load.py": "f124ed292ba110ddcdbcdcf5839056d7dc0f533648399aa7f2d508964a2a9de1",
+    "relay_load_summary.py": "d91d309744c77662d3139c728ae7988022c37cd1f0cfc43d066df0cb32a98e33",
+    "replay.py": "547922caed0c52a21673eafd91244518cb287ca435c242c0e4fb3a3290ad3e20",
+    "reset.py": "19a9776e6670f43bfb141b80b066ee281409cc9e8ad5569e5c54f297e9892dc2",
+    "restore.sh": "3dc6b5071ad856f2599353950c8ee360a662ba19a5915270c531b49ec5632487",
+    "segments.py": "b0c9b2e0e3ff36603d7fd433751476cd175cea8cbe26f4fc8ba77cea3d65cb72",
+    "serve.py": "c7c1e31a049ec2b869def1bae06da5688a77a1a4f5becf53ad644592e000a448",
+    "verify.py": "4f23b6ee7220e8a8aa9a828fe016b28b30762b7111afe097f3c7bda4c0842f34",
+    "worker.sh": "86ed8d7b4831b841c9f206c621542ca8d09de93c1ccd0434dcfd1939adf81d64",
+    "../tent_gpu_relay_policy/bandwidth_config.py": "15895613eca0ff3bf782eeed9a6b930def31100a8c203c4e94dda77283694f70",
+    "bandwidth_open.py": "f0b688c08bf6a8481185464fb117d07383fdac98354f2d6810b6f390afb750f8",
+    "bandwidth_open.sh": "2826f18ca19660c5de7dcd52228d1c9989a44c5dbbaff0cf32cc8e2f9c3ed434",
+    "test_bandwidth_open.py": "2077d0a1750d8d35e27d7c990de91a33828263b21fb07633e6d7755f87d8bec8",
+    "e2e_formal.py": "6578d13672233bb56b31f68cd762625cfc7ef684f60696578c519a58bec60c8e",
+    "e2e_workload.py": "ed08af8761eb6977266df3d0f6071d22f110029bcd6042e4819d3a7615fb6406",
+    "e2e_pilot.py": "d3e29e22e507945c617d9c75cc0ba928bb74053026866b3781e8ea01e250969e"
+  },
+  "mooncake_package_sha256": {
+    "python/mooncake/__init__.py": "1157d52b8718ac07fbc1a38af57f6943c26e97c6eca87c6b44449bf52bb73b10",
+    "python/mooncake/store/__init__.py": "2c4cfbd0f40d28686c51a8a93544336f295763f1515da914a1d800fa7b79e73e"
+  },
+  "additional_analysis_sha256": {
+    "bandwidth_outputs.py": "974bcab6f9e9338f57cb3f48a8530370edb1d4bc2eec78c947f238e44d7ae12f",
+    "test_bandwidth_outputs.py": "a06f82c3b9b508a7b79036cfe02371cca2bff44fa35b9da462dd1837b31488a0",
+    "bandwidth_sensitivity.py": "d37bb5ef25cb66b8d9095c7287e10ec48797b55f5ba231541b3d7ee7d7cd0c6d",
+    "test_bandwidth_sensitivity.py": "f093eeeb462a89709a59a07c2838d60670dd80727efc6e89d002e3c94fe46048"
+  }
+}

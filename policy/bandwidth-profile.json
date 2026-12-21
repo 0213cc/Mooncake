@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "direct_us_per_mib": 42.241997,
+  "shared_us_per_mib": 17.121089,
+  "relay_us_per_mib": 39.696539,
+  "startup_us": 208.92525,
+  "common_us_per_mib": 0,
+  "feedback_weight": 0.25,
+  "max_bias_us": 128,
+  "feedback_ttl_us": 10000,
+  "split_alignment": 65536,
+  "use_backlog": true,
+  "use_ingress": true
+}

@@ -1,0 +1,112 @@
+{
+  "runs": {
+    "db01": {
+      "overload": false,
+      "limit": 80,
+      "first_overload_s": null,
+      "peak": 8
+    },
+    "cb01": {
+      "overload": false,
+      "limit": 80,
+      "first_overload_s": null,
+      "peak": 8
+    },
+    "fb01": {
+      "overload": false,
+      "limit": 80,
+      "first_overload_s": null,
+      "peak": 8
+    },
+    "cb02": {
+      "overload": false,
+      "limit": 80,
+      "first_overload_s": null,
+      "peak": 8
+    },
+    "fb02": {
+      "overload": false,
+      "limit": 80,
+      "first_overload_s": null,
+      "peak": 8
+    },
+    "db02": {
+      "overload": false,
+      "limit": 80,
+      "first_overload_s": null,
+      "peak": 8
+    },
+    "fb03": {
+      "overload": false,
+      "limit": 80,
+      "first_overload_s": null,
+      "peak": 8
+    },
+    "db03": {
+      "overload": false,
+      "limit": 80,
+      "first_overload_s": null,
+      "peak": 8
+    },
+    "cb03": {
+      "overload": false,
+      "limit": 80,
+      "first_overload_s": null,
+      "peak": 8
+    },
+    "cb04": {
+      "overload": false,
+      "limit": 80,
+      "first_overload_s": null,
+      "peak": 6
+    },
+    "db04": {
+      "overload": false,
+      "limit": 80,
+      "first_overload_s": null,
+      "peak": 6
+    },
+    "fb04": {
+      "overload": false,
+      "limit": 80,
+      "first_overload_s": null,
+      "peak": 8
+    },
+    "db05": {
+      "overload": false,
+      "limit": 80,
+      "first_overload_s": null,
+      "peak": 8
+    },
+    "fb05": {
+      "overload": false,
+      "limit": 80,
+      "first_overload_s": null,
+      "peak": 6
+    },
+    "cb05": {
+      "overload": false,
+      "limit": 80,
+      "first_overload_s": null,
+      "peak": 6
+    },
+    "fb06": {
+      "overload": false,
+      "limit": 80,
+      "first_overload_s": null,
+      "peak": 6
+    },
+    "cb06": {
+      "overload": false,
+      "limit": 80,
+      "first_overload_s": null,
+      "peak": 6
+    },
+    "db06": {
+      "overload": false,
+      "limit": 80,
+      "first_overload_s": null,
+      "peak": 8
+    }
+  }
+}

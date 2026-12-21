@@ -45,6 +45,54 @@ class CrossInstanceTest(unittest.TestCase):
                 else:
                     self.assertEqual(len(selected), 1)
 
+    def test_four_adaptive_policy_uses_eft_parameters(self):
+        for rank in (0, 1):
+            config = configuration("host", "B", rank, "four-adaptive", 0)
+            self.assertEqual(
+                config["topology"]["rdma_whitelist"],
+                ["mlx5_4", "mlx5_5", "mlx5_6", "mlx5_7"],
+            )
+            selected = config["policy"]
+            self.assertNotIn("remote_read_percent", selected[0])
+            self.assertTrue(all("devices" not in policy for policy in selected))
+            self.assertEqual(
+                selected[0]["gpu_read_relay"]["ingress_nic"], f"mlx5_{rank+4}"
+            )
+            self.assertNotIn(
+                "policy", configuration("host", "A", rank, "four-adaptive", 0)
+            )
+            with self.assertRaises(ValueError):
+                configuration("host", "B", rank, "four-adaptive", 25)
+            adaptive = selected[0]["gpu_read_relay"]["adaptive"]
+            self.assertTrue(adaptive["enabled"])
+            self.assertEqual(adaptive["margin_us"], 700)
+            self.assertGreater(adaptive["direct_bandwidth_bytes_per_sec"], 0)
+            self.assertGreater(adaptive["relay_bandwidth_bytes_per_sec"], 0)
+            self.assertEqual(adaptive["relay_bandwidth_bytes_per_sec"], 12 << 30)
+            self.assertGreater(adaptive["max_inflight_bytes"], 0)
+            self.assertGreater(adaptive["max_inflight_slots"], 0)
+
+    def test_adaptive_calibration_margin(self):
+        config = configuration("host", "B", 0, "four-adaptive", 0, margin_us=540)
+        relay = config["policy"][0]["gpu_read_relay"]
+        self.assertEqual(relay["adaptive"]["margin_us"], 540)
+        faster = configuration(
+            "host", "B", 0, "four-adaptive", 0, relay_bandwidth_gibs=16
+        )
+        self.assertEqual(
+            faster["policy"][0]["gpu_read_relay"]["adaptive"][
+                "relay_bandwidth_bytes_per_sec"
+            ],
+            16 << 30,
+        )
+        with self.assertRaises(ValueError):
+            configuration("host", "B", 0, "four-adaptive", 0, margin_us=-1)
+        for invalid in (0, 1e-12, float("nan"), float("inf")):
+            with self.assertRaises(ValueError):
+                configuration(
+                    "host", "B", 0, "four-adaptive", 0, relay_bandwidth_gibs=invalid
+                )
+
     def test_remote_read_queue_overlap(self):
         rows = [
             dict(

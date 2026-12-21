@@ -1,0 +1,76 @@
+{
+  "runs": {
+    "dp01": {
+      "overload": false,
+      "limit": 80,
+      "first_overload_s": null,
+      "peak": 6
+    },
+    "xp01": {
+      "overload": false,
+      "limit": 80,
+      "first_overload_s": null,
+      "peak": 7
+    },
+    "xp02": {
+      "overload": false,
+      "limit": 80,
+      "first_overload_s": null,
+      "peak": 8
+    },
+    "dp02": {
+      "overload": false,
+      "limit": 80,
+      "first_overload_s": null,
+      "peak": 6
+    },
+    "xp03": {
+      "overload": false,
+      "limit": 80,
+      "first_overload_s": null,
+      "peak": 7
+    },
+    "dp03": {
+      "overload": false,
+      "limit": 80,
+      "first_overload_s": null,
+      "peak": 6
+    },
+    "dp04": {
+      "overload": false,
+      "limit": 80,
+      "first_overload_s": null,
+      "peak": 8
+    },
+    "xp04": {
+      "overload": false,
+      "limit": 80,
+      "first_overload_s": null,
+      "peak": 8
+    },
+    "dp05": {
+      "overload": false,
+      "limit": 80,
+      "first_overload_s": null,
+      "peak": 6
+    },
+    "xp05": {
+      "overload": false,
+      "limit": 80,
+      "first_overload_s": null,
+      "peak": 8
+    },
+    "xp06": {
+      "overload": false,
+      "limit": 80,
+      "first_overload_s": null,
+      "peak": 7
+    },
+    "dp06": {
+      "overload": false,
+      "limit": 80,
+      "first_overload_s": null,
+      "peak": 7
+    }
+  }
+}

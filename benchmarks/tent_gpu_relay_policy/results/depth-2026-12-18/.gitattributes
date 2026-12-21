@@ -1,0 +1,2 @@
+# Preserve the CSV writer's CRLF records for byte-for-byte comparisons.
+*.csv -text whitespace=cr-at-eol

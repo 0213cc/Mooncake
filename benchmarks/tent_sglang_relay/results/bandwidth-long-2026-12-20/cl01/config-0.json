@@ -1,0 +1,80 @@
+{
+  "metadata_type": "p2p",
+  "log_level": "info",
+  "metrics": {
+    "enabled": false
+  },
+  "topology": {
+    "rdma_whitelist": [
+      "mlx5_4",
+      "mlx5_5",
+      "mlx5_6",
+      "mlx5_7"
+    ]
+  },
+  "use_legacy_transport_selection": false,
+  "enable_runtime_queue": false,
+  "staging": {
+    "relay_depth": 1,
+    "chunk_count": 128,
+    "relay_metrics": false
+  },
+  "transports": {
+    "rdma": {
+      "enable": true,
+      "device": {
+        "gid_index": 0
+      },
+      "enable_smart_scheduling": true,
+      "relay_rail_path": "RUN/rails"
+    },
+    "nvlink": {
+      "enable": true
+    },
+    "tcp": {
+      "enable": false
+    },
+    "hp_tcp": {
+      "enable": false
+    },
+    "gds": {
+      "enable": false
+    },
+    "shm": {
+      "enable": false
+    }
+  },
+  "policy": [
+    {
+      "name": "bandwidth-read",
+      "segment_type": "memory",
+      "same_machine": false,
+      "local_memory": "cuda",
+      "remote_memory": "cpu",
+      "gpu_read_relay": {
+        "relay_enabled": true,
+        "destination": 0,
+        "via": 2,
+        "ingress_nic": "mlx5_4",
+        "adaptive": {
+          "bandwidth": {
+            "version": 2,
+            "split_alignment": 65536,
+            "isolated": {
+              "share": 0.5,
+              "offset_bytes": 1835008
+            },
+            "pipelined": {
+              "share": 0.359375,
+              "offset_bytes": 0
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "memory_default",
+      "segment_type": "memory"
+    }
+  ]
+}

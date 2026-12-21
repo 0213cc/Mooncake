@@ -1,0 +1,76 @@
+{
+  "config": {
+    "metadata_type": "p2p",
+    "log_level": "info",
+    "metrics": {
+      "enabled": false
+    },
+    "topology": {
+      "rdma_whitelist": [
+        "mlx5_4",
+        "mlx5_5",
+        "mlx5_6",
+        "mlx5_7"
+      ]
+    },
+    "transports": {
+      "rdma": {
+        "enable": true,
+        "device": {
+          "gid_index": 0
+        }
+      },
+      "nvlink": {
+        "enable": true
+      },
+      "tcp": {
+        "enable": false
+      },
+      "hp_tcp": {
+        "enable": false
+      },
+      "gds": {
+        "enable": false
+      },
+      "shm": {
+        "enable": false
+      }
+    },
+    "policy": [
+      {
+        "segment_type": "memory",
+        "same_machine": false,
+        "local_memory": "cuda",
+        "remote_memory": "cpu",
+        "name": "adaptive-donor-ingress",
+        "min_size": 524288,
+        "gpu_read_relay": {
+          "destination": 1,
+          "via": 3,
+          "ingress_nic": "mlx5_5",
+          "adaptive": {
+            "enabled": true,
+            "direct_bandwidth_bytes_per_sec": 12884901888,
+            "relay_bandwidth_bytes_per_sec": 12884901888,
+            "startup_latency_us": 150,
+            "max_inflight_bytes": 18874368,
+            "max_inflight_slots": 32,
+            "margin_us": 540
+          }
+        }
+      },
+      {
+        "name": "memory_default",
+        "segment_type": "memory"
+      }
+    ]
+  },
+  "serving": {
+    "visible": "2,3,0,1",
+    "gpu_id": 1,
+    "tp_rank": 1,
+    "native_range_reads": "1",
+    "store_nics": "mlx5_4,mlx5_5,mlx5_6,mlx5_7",
+    "binding_sha256": "5e33dbaadabf82c682fe9cd8735aab31e07789dbe8bdc001e0dda34635cc31a8"
+  }
+}

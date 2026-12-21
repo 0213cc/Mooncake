@@ -1,0 +1,19 @@
+{
+  "study": "long",
+  "trace": "b8cbb061a85206d729d91cdc2981f43c9e0d99209dce588d3af5f7934408b9df",
+  "shapes": [
+    "LHUUHL",
+    "HULLUH",
+    "ULHHLU",
+    "LUHHUL",
+    "HLUULH",
+    "UHLLHU"
+  ],
+  "plan": "152f69b15c43ffe93bd4e7a048150bfed69262173c2bb5163236a340aded617a",
+  "binding_sha256": "d51d77db93f416951ad883ae84cedfd5a7fa739ec21a2bbd64027b45b72b5573",
+  "donor_binding": "d51d77db93f416951ad883ae84cedfd5a7fa739ec21a2bbd64027b45b72b5573",
+  "depth": 1,
+  "calibration_sha256": "74c0b4d2e1b9dbb27d53cfd4c9e34c115f775be9b524072ede077997d3f87510",
+  "previous_summary_sha256": "1112dbdf00422eab9a74a48653f7ca5cb90a39ae3de9c52dc63297b4111e2d9a",
+  "previous_end_ns": 1797740417199788476
+}
