@@ -647,6 +647,11 @@ class TransferSubmitter {
         const std::vector<TransferEngine::ScatterTransferRange>& transfers,
         TransferIntent intent = TransferIntent::kUnspecified);
 
+    // Session range reads retain their buffers until all child batches drain.
+    Status readNativeRanges(
+        const std::vector<TransferEngine::ScatterTransferRange>& ranges,
+        TransferIntent intent);
+
     std::optional<TransferFuture> submit_batch(
         const std::vector<Replica::Descriptor>& replicas,
         std::vector<std::vector<Slice>>& all_slices,

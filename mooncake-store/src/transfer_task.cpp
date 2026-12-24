@@ -22,6 +22,8 @@
 #include "transport/transport.h"
 #ifdef USE_TENT
 #include "tent/transfer_engine.h"
+#include "tent_refill/page_refill.h"
+#include "tent_refill/segment_leases.h"
 #endif
 #include "nof/nvmeof_initiator.h"
 
@@ -1260,8 +1262,8 @@ class StoreScatterTransferOperation::Impl {
 #ifdef USE_TENT
     Impl(std::shared_ptr<tent::TransferEngine> engine,
          const std::vector<TransferEngine::ScatterTransferRange>& ranges,
-         TransferIntent intent)
-        : tent_engine_(std::move(engine)) {
+         TransferIntent intent, bool session_read = false)
+        : tent_engine_(std::move(engine)), session_read_(session_read) {
         build(ranges, intent);
     }
 #endif
@@ -1272,7 +1274,7 @@ class StoreScatterTransferOperation::Impl {
         }
 #ifdef USE_TENT
         if (completed_) {
-            retryCloseSegments();
+            retryCloseSegments(true);
             return;
         }
         // Destructor path: use a shorter timeout than wait() to avoid
@@ -1367,10 +1369,17 @@ class StoreScatterTransferOperation::Impl {
         }
     }
 
-    void retryCloseSegments() {
-        for (int attempt = 0; attempt < 3 && !segments_.empty(); ++attempt) {
+    void retryCloseSegments(bool final_cleanup = false) {
+        constexpr int kCloseAttempts = 3;
+        for (int attempt = 1; attempt <= kCloseAttempts && !segments_.empty();
+             ++attempt) {
             for (auto it = segments_.begin(); it != segments_.end();) {
-                auto status = tent_engine_->closeSegment(it->second);
+                auto status =
+                    session_read_
+                        ? leases_.release(
+                              tent_engine_, it->first, it->second,
+                              final_cleanup && attempt == kCloseAttempts)
+                        : tent_engine_->closeSegment(it->second);
                 if (status.ok()) {
                     it = segments_.erase(it);
                 } else {
@@ -1415,6 +1424,36 @@ class StoreScatterTransferOperation::Impl {
         finish();
     }
 
+    void refill(const std::vector<TransferEngine::ScatterTransferRange>& ranges,
+                std::string_view variant) {
+        using fixed_refill::Mode;
+        fixed_refill::Counters stats;
+        const auto timeout = std::chrono::seconds(
+            GetTentPositiveEnvOrDefault("MC_TENT_TRANSFER_TIMEOUT_S", 60));
+        bool ok =
+            aggregate_status_.ok() && tent_requests_.size() == done_.size();
+        if (ok && (variant == "F1" || variant == "F2")) {
+            ok = fixed_refill::execute(
+                *tent_engine_, tent_requests_,
+                variant == "F1" ? Mode::Joined : Mode::Independent, stats,
+                timeout);
+        } else if (ok) {
+            fixed_refill::page_tail::Policy policy{};
+            ok = fixed_refill::page_tail::parse(variant, policy) &&
+                 fixed_refill::page_tail::execute(
+                     *tent_engine_, ranges, request_fragments_, native_indexes_,
+                     tent_requests_, policy, stats, timeout);
+        }
+        // Children can complete out of order. Notify each original fragment
+        // exactly once, after both lanes have released their batches.
+        if (ok) {
+            for (auto index : native_indexes_) complete(index, Status::OK());
+        } else {
+            failPending(Status::Socket("TENT refill range read failed"));
+        }
+        finish();
+    }
+
     void build(const std::vector<TransferEngine::ScatterTransferRange>& ranges,
                TransferIntent intent) {
         auto default_intent = ToTentIntent(intent);
@@ -1445,8 +1484,11 @@ class StoreScatterTransferOperation::Impl {
             auto segment_it = segment_ids.find(range.remote_segment);
             if (segment_it == segment_ids.end()) {
                 tent::SegmentID segment_id;
-                auto status =
-                    tent_engine_->openSegment(segment_id, range.remote_segment);
+                auto status = session_read_
+                                  ? leases_.acquire(tent_engine_, segment_id,
+                                                    range.remote_segment)
+                                  : tent_engine_->openSegment(
+                                        segment_id, range.remote_segment);
                 if (!status.ok()) {
                     const auto error = Status::Context(status.ToString());
                     for (size_t i = 0; i < count; ++i) {
@@ -1524,6 +1566,13 @@ class StoreScatterTransferOperation::Impl {
             finish();
             return;
         }
+        if (session_read_) {
+            const char* variant = std::getenv("MC_FIXED_REFILL");
+            if (variant && *variant) {
+                refill(ranges, variant);
+                return;
+            }
+        }
         batch_id_ = tent_engine_->allocateBatch(tent_requests_.size());
         if (batch_id_ == 0) {
             failPending(Status::InvalidArgument(
@@ -1594,7 +1643,11 @@ class StoreScatterTransferOperation::Impl {
     Status aggregate_status_;
     bool completed_ = false;
 #ifdef USE_TENT
+    inline static fixed_refill::SegmentLeases<tent::TransferEngine,
+                                              tent::SegmentID>
+        leases_;
     std::shared_ptr<tent::TransferEngine> tent_engine_;
+    bool session_read_ = false;
     std::vector<tent::Request> tent_requests_;
     std::vector<size_t> native_indexes_;
     std::vector<std::pair<size_t, size_t>> request_fragments_;
@@ -1660,6 +1713,19 @@ StoreScatterTransferOperation TransferSubmitter::submitNativeScatter(
     return StoreScatterTransferOperation(
         std::make_unique<StoreScatterTransferOperation::Impl>(
             engine_.submitScatter(transfers)));
+}
+
+Status TransferSubmitter::readNativeRanges(
+    const std::vector<TransferEngine::ScatterTransferRange>& ranges,
+    TransferIntent intent) {
+#ifdef USE_TENT
+    if (tent_engine_) {
+        StoreScatterTransferOperation::Impl operation(engine_.getTentEngine(),
+                                                      ranges, intent, true);
+        return operation.waitUntilTerminal();
+    }
+#endif
+    return submitNativeScatter(ranges, intent).waitUntilTerminal();
 }
 
 std::optional<TransferFuture>

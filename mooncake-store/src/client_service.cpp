@@ -245,15 +245,14 @@ void CompleteScatterRanges(
     Client& client, ScatterRangeBuilder& builder,
     std::vector<tl::expected<int64_t, ErrorCode>>& results,
     const std::vector<std::optional<ErrorCode>>& entry_errors,
-    TransferIntent intent, bool native_read) {
+    TransferIntent intent, bool native_read, TransferSubmitter* submitter) {
     if (builder.empty()) {
         return;
     }
     Status status;
     if (native_read) {
-        auto operation = client.SubmitScatterNative(builder.ranges(), intent);
-        status = operation
-                     ? operation->waitUntilTerminal()
+        status = submitter
+                     ? submitter->readNativeRanges(builder.ranges(), intent)
                      : Status::Context("Failed to submit batch range read");
     } else {
         auto operation = client.SubmitScatter(builder.ranges(), intent);
@@ -4842,7 +4841,8 @@ std::vector<tl::expected<int64_t, ErrorCode>> Client::BatchTransferReadRanges(
     CompleteScatterRanges(*this, builder, results, entry_errors, intent,
                           native_reads && std::strcmp(native_reads, "1") == 0 &&
                               transfer_engine_ &&
-                              transfer_engine_->isUsingTent());
+                              transfer_engine_->isUsingTent(),
+                          transfer_submitter_.get());
     return results;
 }
 
