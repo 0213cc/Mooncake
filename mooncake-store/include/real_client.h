@@ -143,6 +143,15 @@ class RealClient : public PyClient {
      */
     int64_t get_into(const std::string &key, void *buffer, size_t size);
 
+    // Speculative TENT reads into one registered CPU allocation. Every key
+    // uses the same source layout and its own disjoint destination offsets.
+    // Does not open, renew or close any foreground key-based get sessions.
+    std::vector<int64_t> batch_get_into_host_ranges(
+        const std::vector<std::string> &keys, void *buffer,
+        const std::vector<std::vector<size_t>> &dst_offsets,
+        const std::vector<uint64_t> &src_offsets,
+        const std::vector<size_t> &sizes, size_t object_size);
+
     std::vector<std::vector<std::vector<int64_t>>> get_into_ranges(
         const std::vector<void *> &buffers,
         const std::vector<std::vector<std::string>> &all_keys,

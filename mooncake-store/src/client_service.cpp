@@ -245,12 +245,17 @@ void CompleteScatterRanges(
     Client& client, ScatterRangeBuilder& builder,
     std::vector<tl::expected<int64_t, ErrorCode>>& results,
     const std::vector<std::optional<ErrorCode>>& entry_errors,
-    TransferIntent intent, bool native_read, TransferSubmitter* submitter) {
+    TransferIntent intent, bool native_read, TransferSubmitter* submitter,
+    bool host_prefetch = false) {
     if (builder.empty()) {
         return;
     }
     Status status;
-    if (native_read) {
+    if (host_prefetch) {
+        status = native_read && submitter
+                     ? submitter->readNativeHostRanges(builder.ranges())
+                     : Status::Context("Host prefetch requires native TENT");
+    } else if (native_read) {
         status = submitter
                      ? submitter->readNativeRanges(builder.ranges(), intent)
                      : Status::Context("Failed to submit batch range read");
@@ -4795,6 +4800,27 @@ std::vector<tl::expected<int64_t, ErrorCode>> Client::BatchTransferReadRanges(
     const std::vector<std::vector<Slice>>& slices,
     const std::vector<std::vector<uint64_t>>& src_offsets,
     TransferIntent intent) {
+    return BatchTransferReadRangesImpl(replicas, slices, src_offsets, intent,
+                                       false);
+}
+
+std::vector<tl::expected<int64_t, ErrorCode>>
+Client::BatchTransferReadHostRanges(
+    const std::vector<Replica::Descriptor>& replicas,
+    const std::vector<std::vector<Slice>>& slices,
+    const std::vector<uint64_t>& src_offsets) {
+    return BatchTransferReadRangesImpl(
+        replicas, slices,
+        std::vector<std::vector<uint64_t>>(replicas.size(), src_offsets),
+        TransferIntent::kBackgroundPrefetch, true);
+}
+
+std::vector<tl::expected<int64_t, ErrorCode>>
+Client::BatchTransferReadRangesImpl(
+    const std::vector<Replica::Descriptor>& replicas,
+    const std::vector<std::vector<Slice>>& slices,
+    const std::vector<std::vector<uint64_t>>& src_offsets,
+    TransferIntent intent, bool host_prefetch) {
     std::vector<tl::expected<int64_t, ErrorCode>> results(
         replicas.size(), tl::unexpected(ErrorCode::INVALID_PARAMS));
     if (replicas.size() != slices.size() ||
@@ -4838,11 +4864,10 @@ std::vector<tl::expected<int64_t, ErrorCode>> Client::BatchTransferReadRanges(
     }
 
     const char* native_reads = std::getenv("MC_STORE_TENT_NATIVE_RANGE_READS");
-    CompleteScatterRanges(*this, builder, results, entry_errors, intent,
-                          native_reads && std::strcmp(native_reads, "1") == 0 &&
-                              transfer_engine_ &&
-                              transfer_engine_->isUsingTent(),
-                          transfer_submitter_.get());
+    const bool native = native_reads && std::strcmp(native_reads, "1") == 0 &&
+                        transfer_engine_ && transfer_engine_->isUsingTent();
+    CompleteScatterRanges(*this, builder, results, entry_errors, intent, native,
+                          transfer_submitter_.get(), host_prefetch);
     return results;
 }
 

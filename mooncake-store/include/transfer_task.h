@@ -651,6 +651,8 @@ class TransferSubmitter {
     Status readNativeRanges(
         const std::vector<TransferEngine::ScatterTransferRange>& ranges,
         TransferIntent intent);
+    Status readNativeHostRanges(
+        const std::vector<TransferEngine::ScatterTransferRange>& ranges);
 
     std::optional<TransferFuture> submit_batch(
         const std::vector<Replica::Descriptor>& replicas,

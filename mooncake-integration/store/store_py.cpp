@@ -3038,6 +3038,27 @@ PYBIND11_MODULE(_store, m) {
             py::arg("key"), py::arg("buffer_ptr"), py::arg("size"),
             "Get object data directly into a pre-allocated buffer")
         .def(
+            "batch_get_into_host_ranges",
+            [](MooncakeStorePyWrapper &self,
+               const std::vector<std::string> &keys, uintptr_t buffer_ptr,
+               const std::vector<std::vector<size_t>> &dst_offsets,
+               const std::vector<uint64_t> &src_offsets,
+               const std::vector<size_t> &sizes, size_t object_size) {
+                auto client =
+                    std::dynamic_pointer_cast<RealClient>(self.store_);
+                if (!client)
+                    throw std::runtime_error(
+                        "Host prefetch requires a real Store client");
+                py::gil_scoped_release release;
+                return client->batch_get_into_host_ranges(
+                    keys, reinterpret_cast<void *>(buffer_ptr), dst_offsets,
+                    src_offsets, sizes, object_size);
+            },
+            py::arg("keys"), py::arg("buffer_ptr"), py::arg("dst_offsets"),
+            py::arg("src_offsets"), py::arg("sizes"), py::arg("object_size"),
+            "Read remote RDMA ranges into registered host memory without a get "
+            "session. Returns bytes read or a negative error code per key.")
+        .def(
             "get_into_ranges",
             [](MooncakeStorePyWrapper &self,
                const std::vector<uintptr_t> &buffer_ptrs,

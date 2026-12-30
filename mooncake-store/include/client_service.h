@@ -281,6 +281,13 @@ class Client {
         const std::vector<std::vector<uint64_t>>& src_offsets,
         TransferIntent intent = TransferIntent::kUnspecified);
 
+    // Same object layout on every key, registered CPU destinations only.
+    // Requires native TENT and never invokes the GPU refill policy.
+    std::vector<tl::expected<int64_t, ErrorCode>> BatchTransferReadHostRanges(
+        const std::vector<Replica::Descriptor>& replicas,
+        const std::vector<std::vector<Slice>>& slices,
+        const std::vector<uint64_t>& src_offsets);
+
     /**
      * @brief Batch ranged read from restored LOCAL_DISK arenas.
      *
@@ -884,6 +891,12 @@ class Client {
                                     uint64_t quota_bytes = 0);
 
    private:
+    std::vector<tl::expected<int64_t, ErrorCode>> BatchTransferReadRangesImpl(
+        const std::vector<Replica::Descriptor>& replicas,
+        const std::vector<std::vector<Slice>>& slices,
+        const std::vector<std::vector<uint64_t>>& src_offsets,
+        TransferIntent intent, bool host_prefetch);
+
     /**
      * @brief Internal helper functions for initialization and data transfer
      */

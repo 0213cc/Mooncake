@@ -1260,10 +1260,12 @@ class StoreScatterTransferOperation::Impl {
         : aggregate_status_(std::move(status)), completed_(true) {}
 
 #ifdef USE_TENT
+    enum class ReadMode { Scatter, Session, HostPrefetch };
+
     Impl(std::shared_ptr<tent::TransferEngine> engine,
          const std::vector<TransferEngine::ScatterTransferRange>& ranges,
-         TransferIntent intent, bool session_read = false)
-        : tent_engine_(std::move(engine)), session_read_(session_read) {
+         TransferIntent intent, ReadMode mode = ReadMode::Scatter)
+        : tent_engine_(std::move(engine)), read_mode_(mode) {
         build(ranges, intent);
     }
 #endif
@@ -1375,7 +1377,7 @@ class StoreScatterTransferOperation::Impl {
              ++attempt) {
             for (auto it = segments_.begin(); it != segments_.end();) {
                 auto status =
-                    session_read_
+                    read_mode_ != ReadMode::Scatter
                         ? leases_.release(
                               tent_engine_, it->first, it->second,
                               final_cleanup && attempt == kCloseAttempts)
@@ -1484,7 +1486,7 @@ class StoreScatterTransferOperation::Impl {
             auto segment_it = segment_ids.find(range.remote_segment);
             if (segment_it == segment_ids.end()) {
                 tent::SegmentID segment_id;
-                auto status = session_read_
+                auto status = read_mode_ != ReadMode::Scatter
                                   ? leases_.acquire(tent_engine_, segment_id,
                                                     range.remote_segment)
                                   : tent_engine_->openSegment(
@@ -1566,7 +1568,9 @@ class StoreScatterTransferOperation::Impl {
             finish();
             return;
         }
-        if (session_read_) {
+        // A speculative read uses the same leases as the foreground, but its
+        // destination is CPU memory. Never feed it into a GPU refill policy.
+        if (read_mode_ == ReadMode::Session) {
             const char* variant = std::getenv("MC_FIXED_REFILL");
             if (variant && *variant) {
                 refill(ranges, variant);
@@ -1582,6 +1586,14 @@ class StoreScatterTransferOperation::Impl {
         }
         auto status = tent_engine_->submitTransfer(batch_id_, tent_requests_);
         if (!status.ok()) {
+            if (read_mode_ == ReadMode::HostPrefetch) {
+                // A rejected submit can have published a subset. Drain the
+                // actual batch before the caller can recycle its pinned slots.
+                tent::TransferStatus all{tent::PENDING, 0};
+                while (!tent_engine_->progressBatch(batch_id_, all).ok() ||
+                       !fixed_refill::terminal(all.s))
+                    std::this_thread::sleep_for(kPollInterval);
+            }
             failPending(Status::Context(status.ToString()));
             tent_engine_->freeBatch(batch_id_);
             batch_id_ = 0;
@@ -1622,10 +1634,18 @@ class StoreScatterTransferOperation::Impl {
                     continue;
                 }
                 if (*state == TransferStatusEnum::WAITING) continue;
-                complete(index, *state == TransferStatusEnum::COMPLETED
-                                    ? Status::OK()
-                                    : Status::Socket(
-                                          "scatter transfer fragment failed"));
+                const bool prefetch = read_mode_ == ReadMode::HostPrefetch;
+                if (prefetch && !fixed_refill::terminal(transfer_status.s)) {
+                    requestAbort(Status::Socket("unknown prefetch state"));
+                    continue;
+                }
+                const bool ok =
+                    *state == TransferStatusEnum::COMPLETED &&
+                    (!prefetch || transfer_status.transferred_bytes ==
+                                      tent_requests_[task].length);
+                complete(index, ok ? Status::OK()
+                                   : Status::Socket(
+                                         "scatter transfer fragment failed"));
             }
             assert(remaining_ > 0);
             --remaining_;
@@ -1647,7 +1667,7 @@ class StoreScatterTransferOperation::Impl {
                                               tent::SegmentID>
         leases_;
     std::shared_ptr<tent::TransferEngine> tent_engine_;
-    bool session_read_ = false;
+    ReadMode read_mode_ = ReadMode::Scatter;
     std::vector<tent::Request> tent_requests_;
     std::vector<size_t> native_indexes_;
     std::vector<std::pair<size_t, size_t>> request_fragments_;
@@ -1720,12 +1740,30 @@ Status TransferSubmitter::readNativeRanges(
     TransferIntent intent) {
 #ifdef USE_TENT
     if (tent_engine_) {
-        StoreScatterTransferOperation::Impl operation(engine_.getTentEngine(),
-                                                      ranges, intent, true);
+        using Operation = StoreScatterTransferOperation::Impl;
+        Operation operation(engine_.getTentEngine(), ranges, intent,
+                            Operation::ReadMode::Session);
         return operation.waitUntilTerminal();
     }
 #endif
     return submitNativeScatter(ranges, intent).waitUntilTerminal();
+}
+
+Status TransferSubmitter::readNativeHostRanges(
+    const std::vector<TransferEngine::ScatterTransferRange>& ranges) {
+#ifdef USE_TENT
+    if (tent_engine_) {
+        using Operation = StoreScatterTransferOperation::Impl;
+        Operation operation(engine_.getTentEngine(), ranges,
+                            TransferIntent::kBackgroundPrefetch,
+                            Operation::ReadMode::HostPrefetch);
+        return operation.waitUntilTerminal();
+    }
+#else
+    (void)ranges;
+#endif
+    // Opening a separate scatter segment could close a live session's handle.
+    return Status::Context("Host prefetch requires native TENT");
 }
 
 std::optional<TransferFuture>

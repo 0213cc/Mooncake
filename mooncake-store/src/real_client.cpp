@@ -6984,6 +6984,103 @@ std::vector<int> RealClient::batch_put_from_multi_buffers(
     return ToPyResults(internal_results);
 }
 
+std::vector<int64_t> RealClient::batch_get_into_host_ranges(
+    const std::vector<std::string> &keys, void *buffer,
+    const std::vector<std::vector<size_t>> &dst_offsets,
+    const std::vector<uint64_t> &src_offsets, const std::vector<size_t> &sizes,
+    size_t object_size) {
+    std::vector<int64_t> results(keys.size(), toInt(ErrorCode::INVALID_PARAMS));
+    if (!client_ || client_->GetProtocol() != "rdma" || !buffer ||
+        keys.empty() || dst_offsets.size() != keys.size() || sizes.empty() ||
+        sizes.size() != src_offsets.size() ||
+        device::GetAcceleratorRegistry()
+            .RuntimeAccelerators()
+            .FindDeviceForPointer(buffer))
+        return results;
+
+    // Require an explicit registration. As with get_into_ranges, the owner
+    // must keep it alive until the synchronous call returns.
+    size_t capacity;
+    {
+        std::shared_lock lock(registered_buffer_mutex_);
+        const auto region = registered_buffer_sizes_.find(buffer);
+        if (region == registered_buffer_sizes_.end()) return results;
+        capacity = region->second.size;
+    }
+    size_t bytes = 0;
+    for (size_t j = 0; j < sizes.size(); ++j) {
+        if (!sizes[j] ||
+            is_object_range_overflow(src_offsets[j], sizes[j], object_size) ||
+            sizes[j] > INT64_MAX - bytes)
+            return results;
+        bytes += sizes[j];
+    }
+    std::vector<std::pair<size_t, size_t>> spans;
+    for (const auto &offsets : dst_offsets) {
+        if (offsets.size() != sizes.size()) return results;
+        for (size_t j = 0; j < sizes.size(); ++j) {
+            if (is_object_range_overflow(offsets[j], sizes[j], capacity))
+                return results;
+            spans.emplace_back(offsets[j], offsets[j] + sizes[j]);
+        }
+    }
+    std::sort(spans.begin(), spans.end());
+    for (size_t i = 1; i < spans.size(); ++i)
+        if (spans[i].first < spans[i - 1].second) return results;
+
+    const auto queries = client_->BatchQuery(keys);
+    if (queries.size() != keys.size()) {
+        return std::vector<int64_t>(keys.size(), toInt(ErrorCode::RPC_FAIL));
+    }
+    const auto local = client_->GetLocalEndpoints();
+    std::vector<Replica::Descriptor> replicas;
+    std::vector<std::vector<Slice>> slices;
+    std::vector<size_t> indexes;
+    for (size_t i = 0; i < keys.size(); ++i) {
+        if (!queries[i]) {
+            results[i] = toInt(queries[i].error());
+            continue;
+        }
+        if (queries[i]->IsLeaseExpired()) {
+            results[i] = toInt(ErrorCode::LEASE_EXPIRED);
+            continue;
+        }
+        results[i] = toInt(ErrorCode::INVALID_REPLICA);
+        const auto *replica =
+            SelectCompleteMemoryReplica(queries[i]->replicas, local);
+        if (!replica) continue;
+        const auto &desc = replica->get_memory_descriptor().buffer_descriptor;
+        // Offset-allocated MEMORY descriptors can retain the AllocatedBuffer
+        // default "tcp" on RDMA segments. TENT resolves the actual transport
+        // from the endpoint on the RDMA client, just like session reads.
+        if ((desc.protocol_ != "rdma" && desc.protocol_ != "tcp") ||
+            desc.size_ != object_size || desc.transport_endpoint_.empty() ||
+            local.count(desc.transport_endpoint_))
+            continue;
+        indexes.push_back(i);
+        replicas.push_back(*replica);
+        auto &row = slices.emplace_back();
+        for (size_t j = 0; j < sizes.size(); ++j) {
+            row.push_back(
+                {static_cast<char *>(buffer) + dst_offsets[i][j], sizes[j]});
+        }
+    }
+    if (indexes.empty()) return results;
+    auto reads =
+        client_->BatchTransferReadHostRanges(replicas, slices, src_offsets);
+    if (reads.size() != indexes.size()) return results;
+    for (size_t j = 0; j < indexes.size(); ++j) {
+        const size_t i = indexes[j];
+        if (!reads[j])
+            results[i] = toInt(reads[j].error());
+        else if (queries[i]->IsLeaseExpired())
+            results[i] = toInt(ErrorCode::LEASE_EXPIRED);
+        else
+            results[i] = *reads[j];
+    }
+    return results;
+}
+
 std::vector<int> RealClient::batch_get_session_start(
     const std::vector<std::string> &keys) {
     std::vector<int> results(
